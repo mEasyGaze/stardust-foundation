@@ -1,0 +1,2173 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>星系種子測試地圖 · v6.2 動態克卜勒天體物理時間系統版</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #070a14;
+    --bg-panel: #0d1220;
+    --bg-panel2: #0a0e1a;
+    --bg-canvas-wrap: #030409;
+    --border: #1b2337;
+    --border-soft: #151b2c;
+    --text: #dbe2ee;
+    --text-dim: #7d8aa3;
+    --text-faint: #4f5a72;
+    --amber: #f2a65a;
+    --amber-dim: #8a5c33;
+    --cyan: #57d0e0;
+    --violet: #9b6bff;
+    --rose: #ff6f91;
+    --green: #6fe0a0;
+    --danger: #c9524a;
+    --radius: 8px;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:'IBM Plex Mono', monospace; font-size:13px;
+    overflow:hidden; user-select:none;
+  }
+  h1,h2,h3,.disp{ font-family:'Space Grotesk', sans-serif; }
+
+  .app{
+    display:grid;
+    grid-template-columns: 310px 1fr 340px;
+    grid-template-rows: 58px 1fr;
+    grid-template-areas:
+      "header header header"
+      "left main right";
+    height:100vh;
+  }
+
+  .topbar{
+    grid-area:header; display:flex; align-items:center; gap:14px; padding:0 20px;
+    border-bottom:1px solid var(--border);
+    background:linear-gradient(180deg, #0b0f1c, #080b15);
+  }
+  .topbar .mark{
+    width:30px; height:30px; border-radius:50%;
+    background:radial-gradient(circle at 32% 32%, #fff 0%, var(--amber) 22%, #3a2412 70%, #050608 100%);
+    flex:none; box-shadow:0 0 14px rgba(242,166,90,.35);
+  }
+  .topbar h1{ font-size:16px; font-weight:600; margin:0; letter-spacing:.2px; color:#fff; }
+  .topbar .sub{ font-size:11px; color:var(--text-dim); }
+  .topbar .spacer{flex:1;}
+
+  /* 時間控制器組件 */
+  .time-control-box{
+    display:flex; align-items:center; gap:8px;
+    background:var(--bg-panel2); border:1px solid var(--border);
+    padding:4px 10px; border-radius:24px;
+  }
+  .time-btn{
+    background:transparent; border:none; color:var(--text-dim);
+    cursor:pointer; font-size:12px; padding:3px 7px; border-radius:4px;
+    font-family:'IBM Plex Mono', monospace; transition:all .15s;
+  }
+  .time-btn:hover{ color:#fff; background:rgba(255,255,255,0.08); }
+  .time-btn.active{ color:var(--cyan); background:rgba(87,208,224,0.15); font-weight:600; }
+  .epoch-clock{ font-size:11px; color:var(--amber); min-width:82px; font-weight:600; }
+
+  .topbar .badge{
+    font-size:11px; color:var(--text-dim); border:1px solid var(--border);
+    padding:4px 10px; border-radius:20px; background:var(--bg-panel2);
+  }
+
+  aside{ overflow-y:auto; background:var(--bg-panel); padding:16px 16px 40px; }
+  .panel-left{ grid-area:left; border-right:1px solid var(--border); }
+  .panel-right{ grid-area:right; border-left:1px solid var(--border); }
+
+  section.block{ margin-bottom:18px; }
+  .label-row{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:8px; }
+  .label{ font-family:'Space Grotesk',sans-serif; font-size:11.5px; font-weight:600; color:var(--text-dim); letter-spacing:.2px; }
+  .value-tag{ font-size:11px; color:var(--amber); font-weight:600; }
+
+  input[type="text"]{
+    width:100%; background:var(--bg-panel2); border:1px solid var(--border);
+    color:var(--text); padding:8px 10px; border-radius:var(--radius);
+    font-family:'IBM Plex Mono',monospace; font-size:12.5px; outline:none;
+  }
+  input[type="text"]:focus{ border-color:var(--amber); }
+
+  .seed-row{ display:flex; gap:8px; }
+  .seed-row input{ flex:1; }
+  .icon-btn{
+    flex:none; width:36px; height:36px; border-radius:var(--radius);
+    background:var(--bg-panel2); border:1px solid var(--border); color:var(--text);
+    cursor:pointer; font-size:15px; display:flex; align-items:center; justify-content:center;
+    transition:all .15s ease;
+  }
+  .icon-btn:hover{ border-color:var(--amber); color:var(--amber); transform:scale(1.05); }
+
+  .seg{ display:grid; grid-auto-flow:column; gap:6px; }
+  .seg button{
+    background:var(--bg-panel2); border:1px solid var(--border); color:var(--text-dim);
+    padding:8px 4px; border-radius:6px; cursor:pointer; font-family:'IBM Plex Mono',monospace;
+    font-size:12px; line-height:1.3; transition:border-color .15s;
+  }
+  .seg button .sub-label{ display:block; font-size:9.5px; color:var(--text-faint); margin-top:2px;}
+  .seg button.active{ background:rgba(242,166,90,.12); border-color:var(--amber); color:var(--amber); }
+  .seg button.active .sub-label{ color:var(--amber-dim); }
+
+  .switch{
+    width:42px; height:24px; border-radius:20px; background:var(--bg-panel2);
+    border:1px solid var(--border); position:relative; cursor:pointer; flex:none;
+  }
+  .switch .knob{
+    width:18px; height:18px; border-radius:50%; background:var(--text-faint);
+    position:absolute; top:2px; left:2px; transition:all .15s ease;
+  }
+  .switch.on{ background:rgba(111,224,160,.15); border-color:var(--green); }
+  .switch.on .knob{ left:20px; background:var(--green); }
+
+  input[type="range"]{ width:100%; accent-color:var(--amber); margin-top:8px; cursor:pointer; }
+  input[type="number"]{
+    width:70px; background:var(--bg-panel2); border:1px solid var(--border);
+    color:var(--text); padding:7px 8px; border-radius:6px; font-family:'IBM Plex Mono',monospace;
+  }
+  .stepper{ display:flex; align-items:center; gap:10px; }
+  .hint{ font-size:10.5px; color:var(--text-faint); margin-top:6px; line-height:1.5;}
+
+  .generate-btn, .enter-sector-btn{
+    width:100%; padding:12px; border-radius:var(--radius); border:none; cursor:pointer;
+    background:linear-gradient(180deg,#ffc27d,#f2a65a);
+    color:#241203; font-family:'Space Grotesk',sans-serif; font-weight:700; font-size:14px;
+    letter-spacing:.3px; box-shadow:0 4px 14px rgba(242,166,90,.25); transition:all .15s ease;
+  }
+  .generate-btn:hover, .enter-sector-btn:hover{ filter:brightness(1.08); }
+  .enter-sector-btn{
+    background:linear-gradient(180deg, #57d0e0, #258c9b);
+    color:#03181c; box-shadow:0 4px 14px rgba(87,208,224,.25); margin-top:12px;
+  }
+
+  .stats-grid{ display:grid; grid-template-columns:1fr 1fr; gap:8px 10px; }
+  .stat{ background:var(--bg-panel2); border:1px solid var(--border-soft); border-radius:6px; padding:8px 10px; }
+  .stat .k{ font-size:9.5px; color:var(--text-faint); }
+  .stat .v{ font-size:12px; color:#fff; font-weight:600; margin-top:2px; }
+
+  .landmark-list{ display:flex; flex-direction:column; gap:5px; max-height:180px; overflow-y:auto; }
+  .landmark-item{
+    display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:6px;
+    background:var(--bg-panel2); border:1px solid var(--border-soft); cursor:pointer;
+    font-size:11px; transition:all .15s ease;
+  }
+  .landmark-item:hover{ border-color:var(--amber); background:rgba(242,166,90,.06); }
+  .landmark-item.active{ border-color:var(--amber); background:rgba(242,166,90,.14); }
+  .landmark-item .dot{ width:8px; height:8px; border-radius:50%; flex:none; }
+  .landmark-item .coord{ margin-left:auto; color:var(--text-faint); font-size:10px; }
+
+  .legend-list{ display:flex; flex-direction:column; gap:6px; margin-top:4px; }
+  .legend-item{ display:flex; align-items:center; gap:8px; font-size:11px; color:var(--text-dim); }
+  .legend-swatch{ width:12px; height:12px; border-radius:3px; flex:none; border:1px solid rgba(255,255,255,.08); }
+  .legend-swatch.round{ border-radius:50%; }
+
+  main.viewport{ grid-area:main; position:relative; background:var(--bg-canvas-wrap); display:flex; flex-direction:column; }
+  .canvas-wrap{ position:relative; flex:1; overflow:hidden; background: radial-gradient(ellipse at 50% 40%, #0a0e1c 0%, #04050a 70%); cursor:grab; }
+  .canvas-wrap:active{ cursor:grabbing; }
+  .canvas-container{ position:absolute; top:0; left:0; transform-origin:0 0; }
+  .canvas-wrap canvas{ display:block; }
+  #mapCanvas{ image-rendering:pixelated; }
+  #sectorCanvas{ image-rendering:auto; }
+  #highlightLayer{ position:absolute; top:0; left:0; pointer-events:none; }
+  .pulse-ring{
+    position:absolute; border:2px solid var(--amber); border-radius:50%;
+    transform:translate(-50%,-50%) scale(.6); opacity:1;
+    animation:pulseAnim 1.4s cubic-bezier(0.1,0.8,0.3,1) forwards; pointer-events:none;
+  }
+  @keyframes pulseAnim{
+    0%{ transform:translate(-50%,-50%) scale(.4); opacity:1; }
+    100%{ transform:translate(-50%,-50%) scale(5.5); opacity:0; }
+  }
+
+  .zoom-bar{
+    display:flex; align-items:center; gap:10px; padding:8px 14px;
+    border-top:1px solid var(--border); background:var(--bg-panel);
+    font-size:11px; color:var(--text-dim); z-index:10;
+  }
+  .zoom-bar input[type="range"]{ width:130px; margin:0; }
+  .zoom-bar label{ display:flex; align-items:center; gap:6px; cursor:pointer; }
+  .zoom-bar .grow{ flex:1; }
+
+  #tooltip{
+    position:fixed; pointer-events:none; z-index:999;
+    background:#080d1a; border:1px solid var(--border); border-radius:6px;
+    padding:6px 10px; font-size:11px; color:var(--text); line-height:1.6;
+    box-shadow:0 6px 20px rgba(0,0,0,.7); white-space:nowrap;
+  }
+  #tooltip .tt-title{ color:var(--amber); font-weight:600; }
+
+  .system-inspector{ margin-top:12px; background:var(--bg-panel2); border:1px solid var(--border); border-radius:6px; padding:10px; }
+  .inspector-title{ font-size:11px; font-weight:600; color:var(--amber); margin-bottom:8px; display:flex; justify-content:space-between; }
+  .planet-row{
+    display:flex; align-items:center; gap:8px; padding:5px 6px; border-radius:4px;
+    background:#080b16; border:1px solid var(--border-soft); margin-top:4px; font-size:10.5px;
+  }
+  .planet-row.hz{ border-color:rgba(111,224,160,0.4); background:rgba(111,224,160,0.06); }
+  .planet-icon{ width:10px; height:10px; border-radius:50%; flex:none; }
+  .planet-name{ color:#fff; font-weight:500; min-width:65px; }
+  .planet-type{ color:var(--text-dim); font-size:9.5px; }
+  .planet-au{ margin-left:auto; color:var(--text-faint); font-size:9.5px; }
+  .hz-tag{ font-size:9px; background:rgba(111,224,160,.18); color:var(--green); padding:1px 4px; border-radius:3px; }
+
+  .kv-row{ display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px dashed var(--border-soft); font-size:11px; }
+  .kv-row .k{ color:var(--text-dim); }
+  .kv-row .v{ color:var(--text); font-weight:500; text-align:right; }
+  .flag-chip{ display:inline-block; font-size:10px; padding:2px 8px; border-radius:20px; margin:6px 4px 0 0; border:1px solid var(--border); }
+  .detail-title{ font-size:14px; font-weight:600; color:#fff; margin-bottom:4px; font-family:'Space Grotesk',sans-serif;}
+  .detail-sub{ font-size:11px; color:var(--text-dim); margin-bottom:12px; }
+
+  .nav-back-bar{
+    position:absolute; top:14px; left:14px; z-index:20;
+    display:none; align-items:center; gap:10px;
+    background:rgba(13,18,32,0.85); backdrop-filter:blur(8px);
+    border:1px solid var(--border); padding:6px 12px; border-radius:20px;
+  }
+  .nav-back-bar button{
+    background:transparent; border:none; color:var(--cyan);
+    font-family:'Space Grotesk',sans-serif; font-weight:600; cursor:pointer;
+    display:flex; align-items:center; gap:6px; font-size:12px;
+  }
+  .nav-back-bar button:hover{ color:#fff; }
+
+  aside::-webkit-scrollbar, .landmark-list::-webkit-scrollbar{ width:6px; height:6px; }
+  aside::-webkit-scrollbar-thumb, .landmark-list::-webkit-scrollbar-thumb{ background:#232d45; border-radius:6px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="mark"></div>
+    <div>
+      <h1 id="titleHeader">星系種子測試地圖</h1>
+      <div class="sub" id="subHeader">v6.2 動態克卜勒天體物理時間系統版 · 65536² 世界坐標系</div>
+    </div>
+    <div class="spacer"></div>
+    
+    <!-- 全局時間控制欄 -->
+    <div class="time-control-box">
+      <button class="time-btn" id="timePauseBtn" title="暫停/繼續">⏸</button>
+      <button class="time-btn active" data-speed="1">1x</button>
+      <button class="time-btn" data-speed="2">2x</button>
+      <button class="time-btn" data-speed="5">5x</button>
+      <button class="time-btn" data-speed="10">10x</button>
+      <span class="epoch-clock" id="epochClock">EP 000.00</span>
+    </div>
+
+    <div class="badge" id="seedBadge">seed: —</div>
+  </header>
+
+  <aside class="panel-left">
+    <div id="galaxyControlsWrap">
+      <section class="block">
+        <div class="label-row"><span class="label">SEED 種子碼</span></div>
+        <div class="seed-row">
+          <input type="text" id="seedInput" value="orion-nebula-01" spellcheck="false" />
+          <button class="icon-btn" id="diceBtn" title="隨機種子並重新生成">🎲</button>
+        </div>
+        <div class="hint">全域 Hash 決定性管線，相同參數必定復現完全一致的星圖與星雲結構。</div>
+      </section>
+
+      <section class="block">
+        <div class="label-row"><span class="label">星系大小</span></div>
+        <div class="seg" id="sizeSeg">
+          <button data-val="128">小<span class="sub-label">128 星域</span></button>
+          <button data-val="256">中<span class="sub-label">256 星域</span></button>
+          <button data-val="512">大<span class="sub-label">512 星域</span></button>
+        </div>
+      </section>
+
+      <section class="block">
+        <div class="label-row">
+          <span class="label">恆星聚散開關</span>
+          <div class="switch" id="densitySwitch"><div class="knob"></div></div>
+        </div>
+        <div id="densitySliderWrap">
+          <div class="label-row"><span class="hint" style="margin:0;">密度乘數 (1.01x ~ 1.25x)</span><span class="value-tag" id="densityVal">1.10x (10%)</span></div>
+          <input type="range" id="densitySlider" min="1" max="25" value="10" />
+        </div>
+        <div class="hint" id="densityHint">十字內永無重複；開啟時允許對角線 2 顆伴星；關閉時 8 鄰域純泊松散開。</div>
+      </section>
+
+      <section class="block">
+        <div class="label-row"><span class="label">懸臂結構</span></div>
+        <div class="seg" id="armSeg">
+          <button data-val="0">0<span class="sub-label">橢圓</span></button>
+          <button data-val="1">1<span class="sub-label">特殊</span></button>
+          <button data-val="2">2<span class="sub-label">經典螺旋</span></button>
+          <button data-val="3">3<span class="sub-label">多臂</span></button>
+        </div>
+      </section>
+
+      <section class="block">
+        <div class="label-row"><span class="label">蟲洞套數</span><span class="value-tag" id="whRangeTag">1~2 套</span></div>
+        <div class="stepper">
+          <input type="number" id="whInput" value="1" min="1" max="2" />
+          <span class="hint" style="margin:0;">每套為成對互通躍遷節點</span>
+        </div>
+      </section>
+
+      <button class="generate-btn" id="generateBtn">▸ 生成星系</button>
+    </div>
+
+    <!-- 星塊視圖下的專屬面板 -->
+    <div id="sectorControlsWrap" style="display:none;">
+      <section class="block">
+        <div class="label-row"><span class="label">動態物理架構</span></div>
+        <div class="stat" style="margin-bottom:8px;">
+          <div class="k">軌道力學模型</div>
+          <div class="v" style="color:var(--cyan);">克卜勒第三定律 (T²∝a³)</div>
+        </div>
+        <div class="stat" style="margin-bottom:8px;">
+          <div class="k">核心天體活動區域</div>
+          <div class="v" style="color:var(--amber);">32,768 × 32,768 單位</div>
+        </div>
+        <div class="stat">
+          <div class="k">當前星塊類型</div>
+          <div class="v" id="sectorTypeBadge" style="color:#fff;">—</div>
+        </div>
+        <div class="hint" id="sectorTypeDesc" style="margin-top:10px; line-height:1.6;">—</div>
+      </section>
+      <button class="generate-btn" id="backToGalaxyBtn" style="background:var(--bg-panel2); color:var(--cyan); border:1px solid var(--cyan);">← 返回大星系圖</button>
+    </div>
+
+    <section class="block" style="margin-top:20px;">
+      <div class="label-row"><span class="label" id="statsTitle">生成結果統計</span></div>
+      <div class="stats-grid" id="statsGrid"></div>
+    </section>
+  </aside>
+
+  <main class="viewport">
+    <div class="nav-back-bar" id="navBackBar">
+      <button id="navBackBtn">❮ 返回星系總圖</button>
+      <span style="color:var(--text-faint);">|</span>
+      <span id="navSectorTitle" style="color:#fff; font-size:12px;">星塊內部地圖</span>
+    </div>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <div class="canvas-container" id="canvasContainer">
+        <canvas id="mapCanvas"></canvas>
+        <canvas id="sectorCanvas" style="display:none;"></canvas>
+        <div id="highlightLayer"></div>
+      </div>
+    </div>
+
+    <div class="zoom-bar" id="zoomBar">
+      <span>縮放</span>
+      <input type="range" id="zoomSlider" min="2" max="26" value="8" />
+      <span id="zoomVal">8px/格</span>
+      <div id="galaxyToggles" style="display:flex; align-items:center; gap:10px;">
+        <label><input type="checkbox" id="whLineToggle" checked style="accent-color:var(--violet);"> 蟲洞航線</label>
+        <label><input type="checkbox" id="gridLineToggle" checked style="accent-color:var(--text-faint);"> 星域格線</label>
+      </div>
+      <div id="sectorToggles" style="display:none; align-items:center; gap:10px;">
+        <label><input type="checkbox" id="orbitToggle" checked style="accent-color:var(--cyan);"> 軌道線條</label>
+        <label><input type="checkbox" id="fieldToggle" checked style="accent-color:var(--amber);"> 天體碎屑場</label>
+        <label><input type="checkbox" id="voidBoundsToggle" checked style="accent-color:var(--danger);"> 32K 邊界環</label>
+      </div>
+      <div class="grow"></div>
+      <span style="color:var(--text-faint); margin-right:8px;">[左鍵拖曳 / 滾輪縮放]</span>
+      <span id="hoverCoord" style="color:var(--text-dim); min-width:85px; text-align:right;">—</span>
+    </div>
+    <div id="tooltip" hidden></div>
+  </main>
+
+  <aside class="panel-right">
+    <section class="block">
+      <div class="label-row"><span class="label" id="detailHeaderTitle">星塊 / 恆星系詳情</span></div>
+      <div id="detailBody"><div style="color:var(--text-faint); font-size:11.5px; line-height:1.7;">點擊地圖上的任意恆星、星雲或星塊查看詳細屬性與內部天體。</div></div>
+    </section>
+
+    <section class="block" id="landmarkBlock">
+      <div class="label-row"><span class="label">重要地標定位</span></div>
+      <div class="landmark-list" id="landmarkList"></div>
+    </section>
+
+    <section class="block" id="legendBlock">
+      <div class="label-row"><span class="label">全域圖例說明</span></div>
+      <div class="legend-list">
+        <div class="legend-item"><span class="legend-swatch" style="background:#050712;"></span>星系外未分配深空</div>
+        <div class="legend-item"><span class="legend-swatch" style="background:#101a2c;"></span>星際真空虛空 (Void)</div>
+        <div class="legend-item"><span class="legend-swatch" style="background:#6d4b99;"></span>星雲氣體帶 (二維雲團)</div>
+        <div class="legend-item"><span class="legend-swatch" style="background:#947b56;"></span>小行星礦脈帶 (定向帶狀)</div>
+        <div class="legend-item"><span class="legend-swatch" style="background:#b34036;"></span>星際高危風暴帶</div>
+        <div class="legend-item"><span class="legend-swatch" style="background:#70b2c4;"></span>冰彗星密集群</div>
+        <div class="legend-item"><span class="legend-swatch" style="background:#8b3dc9;"></span>黑洞暗物質異常雲</div>
+        <div class="legend-item"><span class="legend-swatch" style="background:#527799;"></span>孤立流浪星球 (間隔≥4)</div>
+        <div class="legend-item"><span class="legend-swatch" style="background:#f2c335; border:1px solid #fff;"></span>廢棄前哨站 (稀有戰略)</div>
+        <div class="legend-item"><span class="legend-swatch" style="background:#5b6982;"></span>艦船殘骸場 (探索節點)</div>
+        <div class="legend-item"><span class="legend-swatch round" style="background:#e0663f;"></span>恆星系統 (十字零相連)</div>
+        <div class="legend-item"><span class="legend-swatch round" style="background:radial-gradient(circle,#000 40%,#b06bff 100%);"></span>黑洞奇點</div>
+        <div class="legend-item"><span class="legend-swatch" style="background:#c65bff;transform:rotate(45deg);"></span>蟲洞躍遷點</div>
+        <div class="legend-item"><span class="legend-swatch" style="background:#4fe0a0;"></span>前文明遺址</div>
+        <div class="legend-item"><span class="legend-swatch round" style="background:#8CFFB0;"></span>母艦初始錨點</div>
+        <div class="legend-item"><span class="legend-swatch round" style="background:#7CFFCB; box-shadow:0 0 0 2px #ff6f91;"></span>移居帶類地行星系統（彩蛋）</div>
+      </div>
+    </section>
+  </aside>
+</div>
+
+<script>
+/* =
+   決定性 Hash / PRNG
+   = */
+function fnv1a(str){
+  let h = 0x811c9dc5;
+  for(let i=0;i<str.length;i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
+  return h >>> 0;
+}
+function makeRand(seed){
+  return function rand01(...parts){
+    return fnv1a(seed + '|' + parts.join('|')) / 4294967296;
+  };
+}
+function randInt(rand01, min, max, ...parts){
+  return Math.floor(rand01(...parts) * (max - min + 1)) + min;
+}
+function randFloat(rand01, min, max, ...parts){
+  return rand01(...parts) * (max - min) + min;
+}
+function shuffleSeeded(rand01, arr, key){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(rand01(key, i) * (i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+
+const SIZE_TO_SIDE = { 128:13, 256:18, 512:24 };
+const SIZE_TO_BH   = { 128:[1,2], 256:[2,3], 512:[3,5] };
+const SIZE_TO_WH   = { 128:[1,2], 256:[1,3], 512:[2,5] };
+
+const SECTOR_TOTAL_SIZE = 65536;
+const SECTOR_CORE_SIZE  = 32768;
+const SECTOR_CORE_MIN   = (SECTOR_TOTAL_SIZE - SECTOR_CORE_SIZE) / 2; // 16384
+const SECTOR_CORE_MAX   = SECTOR_CORE_MIN + SECTOR_CORE_SIZE;        // 49152
+const SECTOR_CENTER     = SECTOR_TOTAL_SIZE / 2;                    // 32768
+
+/* =
+   時間系統管線 (Simulation Clock Pipeline)
+   = */
+let simTime = 0;              // 累積秒數
+let timeSpeed = 1;            // 流速倍率 (1, 2, 5, 10)
+let isPaused = false;
+let lastFrameTimestamp = performance.now();
+
+/* =
+   天體物理數據庫
+   = */
+const STAR_CATALOG = {
+  M:          { name:'M 紅矮星',          weight:52, color:'#e0663f', temp:3100,  lum:0.04,  mass:0.35, minPlanets:3, maxPlanets:6 },
+  K:          { name:'K 橙矮星',          weight:16, color:'#e69a4a', temp:4500,  lum:0.35,  mass:0.75, minPlanets:4, maxPlanets:8 },
+  G:          { name:'G 黃矮星 (類太陽)',  weight:10, color:'#f4d35e', temp:5780,  lum:1.00,  mass:1.00, minPlanets:5, maxPlanets:9 },
+  F:          { name:'F 型恆星',          weight:6,  color:'#f7ecb0', temp:6800,  lum:3.20,  mass:1.30, minPlanets:2, maxPlanets:6 },
+  A:          { name:'A 型恆星',          weight:4,  color:'#cfe8ff', temp:8500,  lum:20.0,  mass:1.90, minPlanets:0, maxPlanets:3 },
+  O:          { name:'O 藍巨星',          weight:1,  color:'#6fa8ff', temp:32000, lum:40000, mass:18.0, minPlanets:0, maxPlanets:1 },
+  Binary:     { name:'雙星 / 多星系統',    weight:4,  color:'#ff9de6', temp:5200,  lum:2.40,  mass:2.10, minPlanets:1, maxPlanets:4 },
+  RedGiant:   { name:'紅巨星 (演化末期)',  weight:2,  color:'#ff5a4d', temp:3300,  lum:350.0, mass:2.50, minPlanets:1, maxPlanets:3 },
+  WhiteDwarf: { name:'白矮星 (緻密天體)',  weight:2,  color:'#d0f4ff', temp:12000, lum:0.001, mass:0.65, minPlanets:0, maxPlanets:1 },
+  Neutron:    { name:'中子星 / 脈衝星',    weight:1,  color:'#a8e6cf', temp:600000,lum:0.005, mass:1.40, minPlanets:0, maxPlanets:1 },
+  BrownDwarf: { name:'褐矮星 (亞恆星)',    weight:2,  color:'#8c533e', temp:1400,  lum:0.0001,mass:0.05, minPlanets:1, maxPlanets:3 }
+};
+
+const STAR_TABLE = Object.entries(STAR_CATALOG).map(([k,v])=> [k, v.weight/100]);
+const BH_EVENT_TABLE = [['darkmatter',0.50],['storm',0.25],['void',0.15],['asteroidVein',0.10]];
+
+const PLANET_TYPES = [
+  { type:'Lava',       name:'熔岩死寂星', color:'#ff4d4d', isTerrestrial:true },
+  { type:'Mercury',    name:'微型水星型', color:'#b3a89f', isTerrestrial:true },
+  { type:'Desert',     name:'乾旱荒漠星', color:'#d29b63', isTerrestrial:true },
+  { type:'Ocean',      name:'深海海洋星', color:'#3ba3ec', isTerrestrial:true },
+  { type:'EarthLike',  name:'類地移居帶行星', color:'#57d090', isTerrestrial:true },
+  { type:'SuperVenus', name:'超溫室行星', color:'#e6a15c', isTerrestrial:true },
+  { type:'GasGiant',   name:'氣態巨行星', color:'#e0a96d', isTerrestrial:false },
+  { type:'IceGiant',   name:'冰巨星',     color:'#7ad1d6', isTerrestrial:false },
+  { type:'Frozen',     name:'極地凍土星', color:'#a6c8e0', isTerrestrial:true }
+];
+
+function weightedPick(rand01, table, ...parts){
+  const r = rand01(...parts);
+  let acc = 0;
+  for(const [name,w] of table){ acc += w; if(r < acc) return name; }
+  return table[table.length-1][0];
+}
+
+function generateStarSystem(rand01, gx, gy, starType, isLifeHost){
+  const def = STAR_CATALOG[starType] || STAR_CATALOG.G;
+  const hzMid = Math.sqrt(def.lum);
+  const hzInner = hzMid * 0.85;
+  const hzOuter = hzMid * 1.25;
+
+  let count = randInt(rand01, def.minPlanets, def.maxPlanets, 'pCount', gx, gy);
+  if(isLifeHost && count === 0) count = 2;
+
+  const planets = [];
+  const orbitScale = Math.max(0.15, Math.min(hzMid, 3)); // 軌道間距依移居帶尺度縮放，讓 M 星也有移居帶行星
+  let currentAU = orbitScale * 0.35;
+
+  for(let i=0; i<count; i++){
+    currentAU += randFloat(rand01, 0.25, 0.65, 'auStep', gx, gy, i) * (1 + i * 0.45) * orbitScale;
+    const au = parseFloat(currentAU.toFixed(2));
+    const inHZ = (au >= hzInner && au <= hzOuter);
+
+    let pTypeObj;
+    if(isLifeHost && inHZ && !planets.some(p => p.type === 'EarthLike')){
+      pTypeObj = PLANET_TYPES.find(p => p.type === 'EarthLike');
+    } else if(inHZ){
+      const roll = rand01('hzType', gx, gy, i);
+      pTypeObj = roll < 0.20 ? PLANET_TYPES.find(p=>p.type==='EarthLike') : (roll < 0.55 ? PLANET_TYPES.find(p=>p.type==='Ocean') : PLANET_TYPES.find(p=>p.type==='Desert'));
+    } else if(au < hzInner){
+      const roll = rand01('hotType', gx, gy, i);
+      pTypeObj = roll < 0.4 ? PLANET_TYPES.find(p=>p.type==='Lava') : (roll < 0.7 ? PLANET_TYPES.find(p=>p.type==='Mercury') : PLANET_TYPES.find(p=>p.type==='SuperVenus'));
+    } else {
+      const roll = rand01('coldType', gx, gy, i);
+      pTypeObj = roll < 0.5 ? PLANET_TYPES.find(p=>p.type==='GasGiant') : (roll < 0.8 ? PLANET_TYPES.find(p=>p.type==='IceGiant') : PLANET_TYPES.find(p=>p.type==='Frozen'));
+    }
+
+    const moons = pTypeObj.isTerrestrial ? randInt(rand01, 0, 2, 'moons', gx, gy, i) : randInt(rand01, 4, 16, 'moons', gx, gy, i);
+    const initPhase = randFloat(rand01, 0, Math.PI * 2, 'pPhase', gx, gy, i);
+
+    planets.push({
+      slot: i + 1,
+      name: `${starType}-${gx}_${gy}-${String.fromCharCode(98 + i)}`,
+      au, inHZ,
+      type: pTypeObj.type,
+      typeName: pTypeObj.name,
+      color: pTypeObj.color,
+      moons,
+      initPhase
+    });
+  }
+
+  if(isLifeHost && !planets.some(p => p.type === 'EarthLike' && p.inHZ)){
+    planets.push({
+      slot: planets.length + 1,
+      name: `Haven-${gx}_${gy}`,
+      au: parseFloat(hzMid.toFixed(2)),
+      inHZ: true,
+      type: 'EarthLike',
+      typeName: '類地移居帶行星 (彩蛋)',
+      color: '#57d090',
+      moons: 1,
+      initPhase: randFloat(rand01, 0, Math.PI * 2, 'lifePhase', gx, gy)
+    });
+  }
+
+  planets.sort((a,b)=> a.au - b.au);
+  planets.forEach((p,k)=>{ p.slot = k + 1; });
+  return {
+    starName: `${def.name} [${gx},${gy}]`,
+    temp: def.temp, lum: def.lum, mass: def.mass,
+    hzInner: parseFloat(hzInner.toFixed(2)),
+    hzOuter: parseFloat(hzOuter.toFixed(2)),
+    planets
+  };
+}
+
+/* =
+   星塊微觀世界物理模型構建器
+   = */
+function generateSectorWorld(globalSeed, block){
+  const rand01 = makeRand(globalSeed + `_sec_${block.gx}_${block.gy}`);
+  const sec = {
+    gx: block.gx, gy: block.gy,
+    blockType: block.type,
+    event: block.event,
+    totalSize: SECTOR_TOTAL_SIZE,
+    coreSize: SECTOR_CORE_SIZE,
+    center: SECTOR_CENTER,
+    asteroids: [],
+    kuiperObjects: [],
+    stellarBodies: [],
+    nebulaCores: [],
+    gasClouds: [],
+    derelictShips: [],
+    outpostStation: null,
+    lightningArcs: [],
+    comets: [],
+    ruinsStructure: null,
+    spawnFleet: [],
+    wormholeData: null
+  };
+
+  // A. 恆星系統 (克卜勒軌道動態主控)
+  if(block.type === 'star' && block.systemData){
+    const sys = block.systemData;
+    sec.stellarBodies.push({
+      name: sys.starName,
+      x: SECTOR_CENTER, y: SECTOR_CENTER,
+      radius: 450 + Math.min(650, sys.mass * 200),
+      color: (STAR_CATALOG[block.starType] || {}).color || '#fff',
+      isStar: true, data: sys,
+      rotSpeed: 0.15 // 恆星自轉速率
+    });
+
+    const maxAU = Math.max(...sys.planets.map(p=>p.au), 3.5);
+    for(const p of sys.planets){
+      const orbitR = 1400 + (p.au / maxAU) * 11500;
+      // 克卜勒第三定律：角速度 omega = k / sqrt(au^3)
+      const orbitalSpeed = 0.45 * Math.sqrt(sys.mass) / Math.pow(Math.max(0.1, p.au), 1.5); // ω = k√(M/a³)
+      sec.stellarBodies.push({
+        name: p.name,
+        au: p.au,
+        orbitR,
+        orbitalSpeed,
+        initPhase: p.initPhase,
+        radius: (p.type === 'GasGiant' || p.type === 'IceGiant') ? 140 : 75,
+        color: p.color,
+        isStar: false,
+        planetData: p,
+        moonData: {
+          count: p.moons,
+          orbitDist: (p.type === 'GasGiant' || p.type === 'IceGiant') ? 220 : 120,
+          speed: 2.5 + randFloat(rand01, 0, 1.5, 'mnSpd', p.slot)
+        }
+      });
+    }
+
+    // 內小行星帶 (半徑 ~4600 ~ 7500)
+    const astCount = randInt(rand01, 300, 460, 'astNum');
+    for(let i=0; i<astCount; i++){
+      const r = randFloat(rand01, 4600, 7500, 'astR', i);
+      const theta = randFloat(rand01, 0, Math.PI * 2, 'astTh', i);
+      const auEq = Math.max(0.1, (r - 1400) / 11500 * maxAU);
+      const speed = 0.45 * Math.sqrt(sys.mass) / Math.pow(auEq, 1.5); // 與行星同一條克卜勒曲線
+      sec.asteroids.push({
+        orbitR: r, initAngle: theta, speed,
+        radius: randFloat(rand01, 15, 55, 'astSz', i)
+      });
+    }
+
+    // 柯伊伯帶 (半徑 ~12200 ~ 15800)
+    const kpCount = randInt(rand01, 450, 700, 'kpNum');
+    for(let i=0; i<kpCount; i++){
+      const r = randFloat(rand01, 12200, 15800, 'kpR', i);
+      const theta = randFloat(rand01, 0, Math.PI * 2, 'kpTh', i);
+      const auEq = Math.max(0.1, (r - 1400) / 11500 * maxAU);
+      const speed = 0.45 * Math.sqrt(sys.mass) / Math.pow(auEq, 1.5);
+      sec.kuiperObjects.push({
+        orbitR: r, initAngle: theta, speed,
+        radius: randFloat(rand01, 20, 80, 'kpSz', i)
+      });
+    }
+  }
+
+  // B. 非恆星系統
+  else {
+    // 1. 星雲氣體帶
+    if(block.event === 'nebula'){
+      for(let i=0; i<randInt(rand01, 3, 6, 'coreNum'); i++){
+        sec.nebulaCores.push({
+          x: SECTOR_CENTER + randFloat(rand01, -11000, 11000, 'ncX', i),
+          y: SECTOR_CENTER + randFloat(rand01, -11000, 11000, 'ncY', i),
+          radius: randFloat(rand01, 700, 1500, 'ncR', i),
+          pulseRate: randFloat(rand01, 0.8, 2.0, 'ncP', i),
+          color: ['#a86bff', '#57d0e0', '#ff6f91', '#8559d6'][i % 4]
+        });
+      }
+      for(let i=0; i<35; i++){
+        sec.gasClouds.push({
+          x: SECTOR_CENTER + randFloat(rand01, -14000, 14000, 'gcX', i),
+          y: SECTOR_CENTER + randFloat(rand01, -14000, 14000, 'gcY', i),
+          rx: randFloat(rand01, 1500, 4200, 'gcRx', i),
+          ry: randFloat(rand01, 1000, 3000, 'gcRy', i),
+          rot: randFloat(rand01, 0, Math.PI, 'gcRot', i),
+          rotSpeed: randFloat(rand01, -0.05, 0.05, 'gcSpd', i),
+          color: rand01('gcCol', i) > 0.5 ? 'rgba(109,75,153,0.22)' : 'rgba(87,208,224,0.15)'
+        });
+      }
+    }
+
+    // 1b. 黑洞暗物質異常雲
+    else if(block.event === 'darkmatter'){
+      for(let i=0; i<30; i++){
+        sec.gasClouds.push({
+          x: SECTOR_CENTER + randFloat(rand01, -13000, 13000, 'dmX', i),
+          y: SECTOR_CENTER + randFloat(rand01, -13000, 13000, 'dmY', i),
+          rx: randFloat(rand01, 1500, 4500, 'dmRx', i),
+          ry: randFloat(rand01, 1000, 3200, 'dmRy', i),
+          rot: randFloat(rand01, 0, Math.PI, 'dmRot', i),
+          rotSpeed: randFloat(rand01, -0.04, 0.04, 'dmSpd', i),
+          color: 'rgba(139,61,201,0.18)'
+        });
+      }
+    }
+
+    // 2. 小行星礦脈帶
+    else if(block.event === 'asteroidVein'){
+      for(let i=0; i<randInt(rand01, 700, 1100, 'vnCnt'); i++){
+        sec.asteroids.push({
+          x: SECTOR_CENTER + randFloat(rand01, -15000, 15000, 'vnX', i),
+          y: SECTOR_CENTER + randFloat(rand01, -15000, 15000, 'vnY', i),
+          vx: randFloat(rand01, -25, 25, 'vx', i),
+          vy: randFloat(rand01, -25, 25, 'vy', i),
+          radius: randFloat(rand01, 20, 100, 'vnR', i),
+          isChaoticDrift: true
+        });
+      }
+    }
+
+    // 3. 星際風暴帶
+    else if(block.event === 'storm'){
+      for(let i=0; i<40; i++){
+        sec.lightningArcs.push({
+          x1: SECTOR_CENTER + randFloat(rand01, -14500, 14500, 'lx1', i),
+          y1: SECTOR_CENTER + randFloat(rand01, -14500, 14500, 'ly1', i),
+          x2: SECTOR_CENTER + randFloat(rand01, -14500, 14500, 'lx2', i),
+          y2: SECTOR_CENTER + randFloat(rand01, -14500, 14500, 'ly2', i),
+          color: rand01('lCol', i) > 0.5 ? '#ff5a4d' : '#f2a65a'
+        });
+      }
+    }
+
+    // 4. 冰彗星密集群 (掠日橢圓軌道物理模擬)
+    else if(block.event === 'comet'){
+      const cmtCount = randInt(rand01, 12, 20, 'cmtNum');
+      for(let i=0; i<cmtCount; i++){
+        sec.comets.push({
+          semiMajorA: randFloat(rand01, 3500, 8600, 'cmA', i), // 半長軸 (遠日點 ≤ 8600×1.88 ≈ 16.2K，落在核心內)
+          eccentricity: randFloat(rand01, 0.72, 0.88, 'cmE', i), // 偏心率
+          orbitAngle: randFloat(rand01, 0, Math.PI * 2, 'cmRot', i), // 軌道傾角
+          periodSpeed: randFloat(rand01, 0.25, 0.65, 'cmSpd', i), // 公轉週期
+          initM: randFloat(rand01, 0, Math.PI * 2, 'cmM0', i),
+          radius: randFloat(rand01, 50, 120, 'cmR', i)
+        });
+      }
+    }
+
+    // 5. 廢棄前哨站
+    else if(block.event === 'outpost'){
+      sec.outpostStation = {
+        x: SECTOR_CENTER, y: SECTOR_CENTER,
+        stationRadius: 1800,
+        subHubs: 4,
+        rotSpeed: 0.1
+      };
+    }
+
+    // 6. 艦船殘骸場
+    else if(block.event === 'derelict'){
+      for(let i=0; i<randInt(rand01, 14, 24, 'wrkCnt'); i++){
+        sec.derelictShips.push({
+          x: SECTOR_CENTER + randFloat(rand01, -12000, 12000, 'shX', i),
+          y: SECTOR_CENTER + randFloat(rand01, -12000, 12000, 'shY', i),
+          length: randFloat(rand01, 500, 1800, 'shL', i),
+          width: randFloat(rand01, 150, 500, 'shW', i),
+          angle: randFloat(rand01, 0, Math.PI * 2, 'shA', i),
+          spinSpeed: randFloat(rand01, -0.06, 0.06, 'shSpin', i)
+        });
+      }
+    }
+
+    // 7. 孤立流浪行星
+    else if(block.event === 'rogue'){
+      sec.stellarBodies.push({
+        name: `Rogue-${block.gx}${block.gy}`,
+        x: SECTOR_CENTER, y: SECTOR_CENTER,
+        radius: 480,
+        color: '#46627f',
+        isRogue: true,
+        ringRadius: 1300,
+        ringSpin: 0.08
+      });
+    }
+
+    // 8. 蟲洞躍遷點 (四維時空吸積漩渦)
+    else if(block.type === 'wormhole'){
+      sec.wormholeData = {
+        x: SECTOR_CENTER, y: SECTOR_CENTER,
+        singularityR: 900,
+        swirlR: 4400,
+        vortexSpeed: 1.2
+      };
+    }
+
+    // 9. 黑洞奇點 (差動吸積盤 & 相對論噴流)
+    else if(block.type === 'blackhole'){
+      sec.stellarBodies.push({
+        name: block.isCentral ? '星系中心超大質量黑洞' : '恆星級黑洞奇點',
+        x: SECTOR_CENTER, y: SECTOR_CENTER,
+        radius: block.isCentral ? 1100 : 650,
+        color: '#000000',
+        isBlackHole: true,
+        isCentral: block.isCentral,
+        accretionR: block.isCentral ? 7200 : 4400,
+        spinSpeed: 1.8
+      });
+    }
+
+    // 10. 前文明遺址
+    else if(block.type === 'ruins'){
+      sec.ruinsStructure = {
+        x: SECTOR_CENTER, y: SECTOR_CENTER,
+        size: 2200,
+        energyRingR: 3800,
+        pulseSpeed: 1.5
+      };
+    }
+
+    // 11. 母艦出生點
+    else if(block.type === 'spawn'){
+      sec.spawnFleet = [
+        { name:'Ark Carrier 01 (AI 工程旗艦)', x:SECTOR_CENTER, y:SECTOR_CENTER, size:1400, color:'#8CFFB0', isFlagship:true },
+        { name:'護衛艦 01', x:SECTOR_CENTER-1800, y:SECTOR_CENTER-900, size:400, color:'#57d0e0', patrolR:600, patrolSpd:0.8 },
+        { name:'護衛艦 02', x:SECTOR_CENTER-1800, y:SECTOR_CENTER+900, size:400, color:'#57d0e0', patrolR:600, patrolSpd:-0.8 }
+      ];
+    }
+  }
+
+  return sec;
+}
+
+/* =
+   核心星系宏觀生成
+   = */
+function generateGalaxy(params){
+  const { seed, size, densityOn, densityValue, arms, wormholePairs } = params;
+  const rand01 = makeRand(seed);
+  const side = SIZE_TO_SIDE[size];
+  const c = (side - 1) / 2;
+
+  const allDomains = [];
+  for(let y=0;y<side;y++) for(let x=0;x<side;x++){
+    const dx = x-c, dy = y-c;
+    allDomains.push({ x,y,dx,dy,rraw:Math.hypot(dx,dy), theta:Math.atan2(dy,dx) });
+  }
+  // 對稱選域：同一距離的域必須整組取捨 (四向鏡像對稱)，不再用隨機噪聲切斷同距離環
+  const ringMap = new Map();
+  for(const d of allDomains){
+    const k = Math.round((d.dx*d.dx + d.dy*d.dy) * 4);
+    if(!ringMap.has(k)) ringMap.set(k, []);
+    ringMap.get(k).push(d);
+  }
+  const selected = [];
+  for(const k of [...ringMap.keys()].sort((a,b)=>a-b)){
+    const ring = ringMap.get(k);
+    const after = selected.length + ring.length;
+    if(after <= size){ selected.push(...ring); continue; }
+    if(after - size < size - selected.length) selected.push(...ring); // 整組納入更接近目標數
+    break;
+  }
+  const selectedSet = new Map();
+  for(const d of selected) selectedSet.set(d.x+','+d.y, d);
+  const rmaxSel = Math.max(...selected.map(d=>d.rraw)) || 1;
+  for(const d of selected) d.r = d.rraw / rmaxSel;
+
+  const bMap = {1:0.28, 2:0.32, 3:0.42};
+  const widthBaseMap = {1:70, 2:55, 3:45};
+  const r0 = 0.08;
+  let armOffsets = [];
+  if(arms > 0){
+    const armRotBase = rand01('armRotBase') * 2*Math.PI;
+    for(let i=0;i<arms;i++) armOffsets.push(armRotBase + i*(2*Math.PI/arms));
+  }
+  function angDiff(a,b){ let d = Math.abs(a-b)%(2*Math.PI); if(d>Math.PI) d = 2*Math.PI-d; return d; }
+  for(const d of selected){
+    if(arms === 0){ d.inArm = false; continue; }
+    let theta = d.theta;
+    if(arms === 1){ theta += (rand01('arm1jitter',d.x,d.y)-0.5)*0.5; }
+    const b = bMap[arms];
+    const effR = Math.max(d.r, r0);
+    const armAngle = (off)=> off + (1/b)*Math.log(effR/r0);
+    let minDiff = Infinity;
+    for(const off of armOffsets){ const diff = angDiff(theta, armAngle(off)); if(diff<minDiff) minDiff = diff; }
+    const wBase = widthBaseMap[arms];
+    const W = (wBase*(1-0.4*d.r)) * Math.PI/180;
+    d.inArm = minDiff <= W/2;
+  }
+
+  for(const d of selected){
+    let baseTarget = arms === 0 ? Math.round(18 * (1 - 0.45 * d.r)) : (d.inArm ? 24 : 8);
+    let finalTarget = baseTarget;
+    if(densityOn){
+      finalTarget = Math.round(baseTarget * (1 + densityValue / 100));
+    }
+    d.target = Math.max(1, Math.min(38, finalTarget));
+  }
+
+  const blocks = new Map();
+  const gridDim = side * 10;
+  for(const [key,d] of selectedSet){
+    for(let ly=0; ly<10; ly++) for(let lx=0; lx<10; lx++){
+      const gx = d.x*10+lx, gy = d.y*10+ly;
+      blocks.set(gx+','+gy, {
+        gx, gy, domX:d.x, domY:d.y, lx, ly,
+        type: 'space', domainR: d.r, domainTheta: d.theta,
+        event: 'void'
+      });
+    }
+  }
+
+  function hasOrthogonalStar(gx, gy){
+    for(const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+      const nb = blocks.get((gx+dx)+','+(gy+dy));
+      if(nb && nb.type === 'star') return true;
+    }
+    return false;
+  }
+  function getDiagonalStarNeighbors(gx, gy){
+    const diag = [[1,1],[1,-1],[-1,1],[-1,-1]];
+    const nbs = [];
+    for(const [dx, dy] of diag){
+      const nb = blocks.get((gx+dx)+','+(gy+dy));
+      if(nb && nb.type === 'star') nbs.push(nb);
+    }
+    return nbs;
+  }
+
+  for(const d of selected){
+    let cellCoords = [];
+    for(let ly=0; ly<10; ly++) for(let lx=0; lx<10; lx++) cellCoords.push({ gx: d.x*10+lx, gy: d.y*10+ly });
+    cellCoords = shuffleSeeded(rand01, cellCoords, `cell_${d.x}_${d.y}`);
+    let placed = 0;
+    const target = d.target;
+    for(const pt of cellCoords){
+      if(placed >= target) break;
+      const b = blocks.get(pt.gx+','+pt.gy);
+      if(b.type === 'star' || hasOrthogonalStar(pt.gx, pt.gy)) continue;
+      const diagStars = getDiagonalStarNeighbors(pt.gx, pt.gy);
+      if(!densityOn && diagStars.length === 0){
+        b.type = 'star'; placed++;
+      } else if(densityOn){
+        if(diagStars.length === 0){
+          b.type = 'star'; placed++;
+        } else if(diagStars.length === 1 && getDiagonalStarNeighbors(diagStars[0].gx, diagStars[0].gy).length === 0){
+          if(rand01('pair', pt.gx, pt.gy) < (densityValue / 25) * 0.30){
+            b.type = 'star'; placed++;
+          }
+        }
+      }
+    }
+  }
+
+  const thetaSpawn = rand01('spawnTheta') * 2*Math.PI;
+  const targetGX = (c + (2/3)*rmaxSel*Math.cos(thetaSpawn))*10, targetGY = (c + (2/3)*rmaxSel*Math.sin(thetaSpawn))*10;
+  let spawnBlock = null, bestD = Infinity;
+  for(const b of blocks.values()){
+    if(b.type !== 'space') continue;
+    const dd = (b.gx-targetGX)**2 + (b.gy-targetGY)**2;
+    if(dd < bestD){ bestD = dd; spawnBlock = b; }
+  }
+  if(spawnBlock) spawnBlock.type = 'spawn';
+
+  const [bhMin,bhMax] = SIZE_TO_BH[size];
+  const N_bh = randInt(rand01, bhMin, bhMax, 'bhCount');
+  const selArr = Array.from(selectedSet.values());
+  let centralDomain = selArr.reduce((prev, curr) => curr.rraw < prev.rraw ? curr : prev, selArr[0]);
+  let candidatePool = shuffleSeeded(rand01, selArr.filter(d => d !== centralDomain && d.r < 0.92), 'bhOrder');
+  const placedBH = [];
+  function tryPlaceBH(domain, tag){
+    for(let attempt=0; attempt<50; attempt++){
+      const gx = domain.x*10 + randInt(rand01,1,8,'bhX',tag,attempt);
+      const gy = domain.y*10 + randInt(rand01,1,8,'bhY',tag,attempt);
+      const cand = {gx,gy};
+      if(spawnBlock && Math.max(Math.abs(cand.gx-spawnBlock.gx), Math.abs(cand.gy-spawnBlock.gy)) < 18) continue;
+      if(placedBH.every(b => Math.max(Math.abs(cand.gx-b.gx), Math.abs(cand.gy-b.gy)) >= 4)) return {gx,gy,domain};
+    }
+    return null;
+  }
+  const central = tryPlaceBH(centralDomain, 'central');
+  if(central){ central.isCentral = true; placedBH.push(central); }
+  for(let i=0; i<candidatePool.length && placedBH.length < N_bh; i++){
+    const res = tryPlaceBH(candidatePool[i], 'ex_'+i); if(res) placedBH.push(res);
+  }
+  for(const bh of placedBH){
+    const b = blocks.get(bh.gx+','+bh.gy);
+    if(b){ b.type='blackhole'; b.isCentral = !!bh.isCentral; }
+    for(let dy=-1; dy<=1; dy++) for(let dx=-1; dx<=1; dx++){
+      if(dx===0 && dy===0) continue;
+      const nb = blocks.get((bh.gx+dx)+','+(bh.gy+dy));
+      if(nb){ nb.type='space'; nb.locked=true; nb.bhAdjacent=true; delete nb.starType; }
+    }
+  }
+
+  const [whMin,whMax] = SIZE_TO_WH[size];
+  const pairs = Math.max(whMin, Math.min(whMax, wormholePairs));
+  let poolWH = shuffleSeeded(rand01, Array.from(blocks.values()).filter(b => b.type==='space' && !b.locked), 'whSelect');
+  const wormholePairsList = [];
+  const minWH = gridDim * 0.25, usedWH = new Set();
+  for(let i=0; i<poolWH.length && wormholePairsList.length < pairs; i++){
+    const a = poolWH[i];
+    if(usedWH.has(a)) continue;
+    const b = poolWH.find(q => q !== a && !usedWH.has(q) && Math.hypot(q.gx-a.gx, q.gy-a.gy) >= minWH);
+    if(!b) continue;
+    usedWH.add(a); usedWH.add(b);
+    const pairId = wormholePairsList.length;
+    a.type='wormhole'; a.locked=true; a.pairId=pairId; a.pairWith={gx:b.gx,gy:b.gy};
+    b.type='wormhole'; b.locked=true; b.pairId=pairId; b.pairWith={gx:a.gx,gy:a.gy};
+    wormholePairsList.push([a,b]);
+  }
+
+  const ruinsTarget = size===512 ? 3 : (size===256 ? 2 : 1);
+  let ruinsPool = shuffleSeeded(rand01, Array.from(blocks.values()).filter(b => b.type==='space' && !b.locked), 'ruins');
+  const ruinsList = ruinsPool.slice(0, ruinsTarget);
+  for(const r of ruinsList){ r.type='ruins'; r.locked=true; }
+
+  const starBlocks = Array.from(blocks.values()).filter(b => b.type==='star');
+  for(const b of starBlocks) b.starType = weightedPick(rand01, STAR_TABLE, 'startype', b.gx, b.gy);
+  const lifeCandidates = starBlocks.filter(b => b.starType === 'G' || b.starType === 'K' || b.starType === 'M');
+  let hostBlock = lifeCandidates.length > 0 ? lifeCandidates[randInt(rand01, 0, lifeCandidates.length-1, 'hostPick')] : starBlocks[0];
+  if(hostBlock) hostBlock.isLifeHost = true;
+  for(const b of starBlocks) b.systemData = generateStarSystem(rand01, b.gx, b.gy, b.starType, !!b.isLifeHost);
+
+  for(const b of blocks.values()){
+    if(b.type === 'space' && b.bhAdjacent) b.event = weightedPick(rand01, BH_EVENT_TABLE, 'bhEvent', b.gx, b.gy);
+  }
+  const spaceBlockList = Array.from(blocks.values()).filter(b => b.type === 'space' && !b.locked && !b.bhAdjacent);
+  function stampBlob(centerB, ra, rb, angle, eventType, noiseFactor, tag){
+    const cosA = Math.cos(angle), sinA = Math.sin(angle);
+    const maxR = Math.ceil(Math.max(ra, rb));
+    for(let dy = -maxR; dy <= maxR; dy++) for(let dx = -maxR; dx <= maxR; dx++){
+      const targetB = blocks.get((centerB.gx + dx) + ',' + (centerB.gy + dy));
+      if(!targetB || targetB.type !== 'space' || targetB.locked || targetB.bhAdjacent || targetB.event !== 'void') continue;
+      const rx = dx * cosA + dy * sinA, ry = -dx * sinA + dy * cosA;
+      const distNorm = (rx/ra)**2 + (ry/rb)**2;
+      if(distNorm <= 1.0 && rand01('blobNoise', tag, targetB.gx, targetB.gy) < (1.0 - (distNorm * (1 - noiseFactor)))){
+        targetB.event = eventType;
+      }
+    }
+  }
+
+  shuffleSeeded(rand01, spaceBlockList, 'nebulaCenters').slice(0, Math.round(size * 0.08)).forEach((cb, idx)=>{
+    stampBlob(cb, randFloat(rand01, 3.5, 7.5, 'nra', idx), randFloat(rand01, 2.5, 6.0, 'nrb', idx), randFloat(rand01, 0, Math.PI, 'na', idx), 'nebula', 0.25, 'neb_'+idx);
+  });
+  shuffleSeeded(rand01, spaceBlockList, 'asteroidCenters').slice(0, Math.round(size * 0.12)).forEach((cb, idx)=>{
+    stampBlob(cb, randFloat(rand01, 6.0, 13.0, 'ara', idx), randFloat(rand01, 1.2, 2.3, 'arb', idx), randFloat(rand01, 0, Math.PI, 'aa', idx), 'asteroidVein', 0.15, 'ast_'+idx);
+  });
+  shuffleSeeded(rand01, spaceBlockList, 'stormCenters').slice(0, Math.max(1, Math.round(size * 0.025))).forEach((cb, idx)=>{
+    stampBlob(cb, randFloat(rand01, 3.0, 5.5, 'sra', idx), randFloat(rand01, 2.0, 4.5, 'srb', idx), randFloat(rand01, 0, Math.PI, 'sa', idx), 'storm', 0.35, 'stm_'+idx);
+  });
+  shuffleSeeded(rand01, spaceBlockList, 'cometCenters').slice(0, Math.max(2, Math.round(size * 0.04))).forEach((cb, idx)=>{
+    stampBlob(cb, randFloat(rand01, 4.0, 9.0, 'cra', idx), randFloat(rand01, 0.9, 1.5, 'crb', idx), randFloat(rand01, 0, Math.PI, 'ca', idx), 'comet', 0.1, 'cmt_'+idx);
+  });
+
+  const outpostsList = [];
+  const outpostTarget = Math.round(size * 0.07);
+  for(const cand of shuffleSeeded(rand01, spaceBlockList.filter(b => b.event === 'void' && !b.locked), 'opPool')){
+    if(outpostsList.length >= outpostTarget) break;
+    if(outpostsList.every(op => Math.hypot(cand.gx-op.gx, cand.gy-op.gy) >= 12)){
+      cand.event = 'outpost'; cand.locked = true; outpostsList.push(cand);
+    }
+  }
+
+  const derelictsList = [];
+  const derelictTarget = Math.round(size * 0.22);
+  for(const cand of shuffleSeeded(rand01, spaceBlockList.filter(b => b.event === 'void' && !b.locked), 'drPool')){
+    if(derelictsList.length >= derelictTarget) break;
+    if(outpostsList.every(op => Math.hypot(cand.gx-op.gx, cand.gy-op.gy) >= 6) && derelictsList.every(dr => Math.hypot(cand.gx-dr.gx, cand.gy-dr.gy) >= 8)){
+      cand.event = 'derelict'; cand.locked = true; derelictsList.push(cand);
+    }
+  }
+
+  function hasStarWithin(gx, gy, r){
+    for(let dy=-r; dy<=r; dy++) for(let dx=-r; dx<=r; dx++){
+      const nb = blocks.get((gx+dx)+','+(gy+dy));
+      if(nb && nb.type === 'star') return true;
+    }
+    return false;
+  }
+  const rogueList = [];
+  const rogueTarget = Math.round(size * 0.7);
+  for(const cand of shuffleSeeded(rand01, spaceBlockList.filter(b => b.event === 'void' && !b.locked && !b.bhAdjacent && !hasStarWithin(b.gx, b.gy, 2)), 'rgPool')){
+    if(rogueList.length >= rogueTarget) break;
+    if(rogueList.every(r => Math.hypot(cand.gx - r.gx, cand.gy - r.gy) >= 4.0)){
+      cand.event = 'rogue'; cand.locked = true; rogueList.push(cand);
+    }
+  }
+
+  return {
+    seed, side, gridDim, selectedSet, blocks, spawnBlock,
+    placedBH, wormholePairsList, ruinsList, hostBlock,
+    outpostsList, derelictsList, rogueList
+  };
+}
+
+/* =
+   全局狀態與控制器
+   = */
+const EVENT_COLOR = {
+  void: '#101a2c', nebula: '#6d4b99', asteroidVein: '#947b56', storm: '#b34036',
+  comet: '#70b2c4', rogue: '#527799', anomaly: '#cfa936', outpost: '#f2c335',
+  derelict: '#5b6982', darkmatter: '#8b3dc9'
+};
+
+const EVENT_LABEL = {
+  void:'星際真空虛空', nebula:'星雲氣體帶 (二維雲團)', asteroidVein:'小行星礦脈帶 (定向帶狀)',
+  storm:'星際高危風暴帶', comet:'冰彗星密集群', rogue:'孤立流浪行星 (泊松排斥≥4)',
+  anomaly:'超空間異常信號源', outpost:'廢棄前哨站 (稀有戰略)', derelict:'遺棄艦船殘骸場',
+  darkmatter:'黑洞暗物質異常雲'
+};
+
+let state = { viewMode: 'galaxy', size: 128, densityOn: true, densityValue: 10, arms: 2, wormholePairs: 1 };
+let galaxy = null;
+let currentSectorData = null;
+
+let cellSize = 8;
+let panX = 0, panY = 0;
+let isDragging = false, startMouseX = 0, startMouseY = 0, startPanX = 0, startPanY = 0, hasMoved = false;
+let selectedBlockKey = null;
+
+let sectorScale = 0.012;
+let sectorPanX = 0, sectorPanY = 0;
+
+const $ = (id) => document.getElementById(id);
+
+function setSeg(containerId, value, key){
+  const el = $(containerId);
+  [...el.children].forEach(btn => btn.classList.toggle('active', Number(btn.dataset.val) === value));
+  el.addEventListener('click', (e)=>{
+    const btn = e.target.closest('button');
+    if(!btn) return;
+    state[key] = Number(btn.dataset.val);
+    [...el.children].forEach(b => b.classList.toggle('active', b === btn));
+    if(key === 'size') syncWormholeRange();
+  });
+}
+
+function syncWormholeRange(){
+  const [mn,mx] = SIZE_TO_WH[state.size];
+  $('whRangeTag').textContent = mn+'~'+mx+' 套';
+  const input = $('whInput');
+  input.min = mn; input.max = mx;
+  let v = Number(input.value);
+  if(v < mn) v = mn; if(v > mx) v = mx;
+  input.value = v;
+  state.wormholePairs = v;
+}
+
+function updateCanvasTransform(){
+  if(state.viewMode === 'galaxy') $('canvasContainer').style.transform = `translate(${panX}px, ${panY}px)`;
+  else $('canvasContainer').style.transform = `translate(${sectorPanX}px, ${sectorPanY}px)`;
+}
+
+function initControls(){
+  setSeg('sizeSeg', state.size, 'size');
+  setSeg('armSeg', state.arms, 'arms');
+  syncWormholeRange();
+
+  const densitySwitch = $('densitySwitch');
+  const densitySliderWrap = $('densitySliderWrap');
+  function refreshDensityUI(){
+    densitySwitch.classList.toggle('on', state.densityOn);
+    densitySliderWrap.style.opacity = state.densityOn ? '1' : '.35';
+    densitySliderWrap.style.pointerEvents = state.densityOn ? 'auto' : 'none';
+    $('densityHint').textContent = state.densityOn
+      ? `開啟：倍率 ${(1 + state.densityValue/100).toFixed(2)}x (十字無星，允許對角線 2 顆伴星)`
+      : '關閉：全域純泊松均勻散開（十字與斜向 8 鄰域皆為空，100% 孤立星）';
+  }
+  densitySwitch.addEventListener('click', ()=>{ state.densityOn = !state.densityOn; refreshDensityUI(); });
+  $('densitySlider').addEventListener('input', (e)=>{
+    state.densityValue = Number(e.target.value);
+    $('densityVal').textContent = `${(1 + state.densityValue / 100).toFixed(2)}x (${state.densityValue}%)`;
+    refreshDensityUI();
+  });
+  refreshDensityUI();
+
+  $('whInput').addEventListener('input', (e)=>{
+    const [mn,mx] = SIZE_TO_WH[state.size];
+    state.wormholePairs = Math.max(mn, Math.min(mx, Number(e.target.value) || mn));
+  });
+
+  $('diceBtn').addEventListener('click', ()=>{
+    $('seedInput').value = 'nebula-' + Math.random().toString(36).slice(2,8);
+    runGenerate();
+  });
+  $('seedInput').addEventListener('keydown', (e)=>{ if(e.key === 'Enter') runGenerate(); });
+  $('generateBtn').addEventListener('click', runGenerate);
+
+  $('zoomSlider').addEventListener('input', (e)=>{
+    const v = Number(e.target.value);
+    if(state.viewMode === 'galaxy') applyZoomGalaxy(v);
+    else applyZoomSector(v);
+  });
+  $('whLineToggle').addEventListener('change', ()=>{ if(galaxy && state.viewMode==='galaxy') render(); });
+  $('gridLineToggle').addEventListener('change', ()=>{ if(galaxy && state.viewMode==='galaxy') render(); });
+
+  $('navBackBtn').addEventListener('click', exitSectorView);
+  $('backToGalaxyBtn').addEventListener('click', exitSectorView);
+
+  // 時間速率控制
+  const timeBtns = document.querySelectorAll('.time-control-box button[data-speed]');
+  timeBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      timeBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      timeSpeed = Number(btn.dataset.speed);
+      isPaused = false;
+      $('timePauseBtn').textContent = '⏸';
+    });
+  });
+
+  $('timePauseBtn').addEventListener('click', () => {
+    isPaused = !isPaused;
+    $('timePauseBtn').textContent = isPaused ? '▶' : '⏸';
+  });
+}
+
+function applyZoomGalaxy(newSize, centerX = null, centerY = null){
+  if(!galaxy) return;
+  const wrap = $('canvasWrap');
+  const cx = centerX !== null ? centerX : wrap.clientWidth / 2;
+  const cy = centerY !== null ? centerY : wrap.clientHeight / 2;
+  const worldX = (cx - panX) / cellSize;
+  const worldY = (cy - panY) / cellSize;
+
+  cellSize = Math.max(2, Math.min(26, newSize));
+  $('zoomSlider').value = cellSize;
+  $('zoomVal').textContent = cellSize + 'px/格';
+  panX = cx - worldX * cellSize;
+  panY = cy - worldY * cellSize;
+  updateCanvasTransform();
+  render();
+}
+
+function applyZoomSector(val, centerX = null, centerY = null){
+  if(!currentSectorData) return;
+  const wrap = $('canvasWrap');
+  const cx = centerX !== null ? centerX : wrap.clientWidth / 2;
+  const cy = centerY !== null ? centerY : wrap.clientHeight / 2;
+
+  const newScale = 0.003 + (val - 2) * (0.045 / 24);
+  const worldX = (cx - sectorPanX) / sectorScale;
+  const worldY = (cy - sectorPanY) / sectorScale;
+
+  sectorScale = newScale;
+  $('zoomSlider').value = val;
+  $('zoomVal').textContent = (sectorScale * 1000).toFixed(1) + 'x 放大';
+  sectorPanX = cx - worldX * sectorScale;
+  sectorPanY = cy - worldY * sectorScale;
+  updateCanvasTransform();
+}
+
+function centerView(){
+  const wrap = $('canvasWrap');
+  if(state.viewMode === 'galaxy' && galaxy){
+    const mapPx = galaxy.gridDim * cellSize;
+    panX = Math.round((wrap.clientWidth - mapPx) / 2);
+    panY = Math.round((wrap.clientHeight - mapPx) / 2);
+  } else if(state.viewMode === 'sector' && currentSectorData){
+    const sPx = SECTOR_TOTAL_SIZE * sectorScale;
+    sectorPanX = Math.round((wrap.clientWidth - sPx) / 2);
+    sectorPanY = Math.round((wrap.clientHeight - sPx) / 2);
+  }
+  updateCanvasTransform();
+}
+
+function runGenerate(){
+  exitSectorView();
+  const seed = $('seedInput').value.trim() || 'seed-' + Date.now();
+  $('seedInput').value = seed;
+  $('seedBadge').textContent = 'seed: ' + seed;
+
+  galaxy = generateGalaxy({
+    seed, size: state.size, densityOn: state.densityOn,
+    densityValue: state.densityValue, arms: state.arms, wormholePairs: state.wormholePairs,
+  });
+
+  const wrap = $('canvasWrap');
+  cellSize = Math.max(3, Math.min(14, Math.floor(Math.min(wrap.clientWidth, wrap.clientHeight) * 0.88 / galaxy.gridDim)));
+  $('zoomSlider').value = cellSize;
+  $('zoomVal').textContent = cellSize + 'px/格';
+
+  centerView();
+  selectedBlockKey = null;
+  render();
+  renderStats();
+  renderLandmarks();
+  renderDetail(null);
+}
+
+function enterSectorView(block){
+  if(!block) return;
+  state.viewMode = 'sector';
+  currentSectorData = generateSectorWorld(galaxy.seed, block);
+
+  $('mapCanvas').style.display = 'none';
+  $('sectorCanvas').style.display = 'block';
+  $('galaxyControlsWrap').style.display = 'none';
+  $('sectorControlsWrap').style.display = 'block';
+  $('galaxyToggles').style.display = 'none';
+  $('sectorToggles').style.display = 'flex';
+  $('navBackBar').style.display = 'flex';
+  $('landmarkBlock').style.display = 'none';
+  $('legendBlock').style.display = 'none';
+
+  const typeName = block.type === 'star' ? block.systemData.starName : (EVENT_LABEL[block.event] || block.type);
+  $('titleHeader').textContent = `星塊地圖 · ${typeName}`;
+  $('subHeader').textContent = `克卜勒物理引擎啟用中 · 天體核心 32,768² 空間`;
+  $('navSectorTitle').textContent = `星塊 [${block.gx}, ${block.gy}]`;
+
+  $('sectorTypeBadge').textContent = typeName;
+  $('sectorTypeDesc').textContent = getSectorDescription(block);
+
+  const wrap = $('canvasWrap');
+  sectorScale = (Math.min(wrap.clientWidth, wrap.clientHeight) * 0.85) / SECTOR_TOTAL_SIZE;
+  const sliderVal = Math.round(2 + ((sectorScale - 0.003) / (0.045 / 24)));
+  $('zoomSlider').value = Math.max(2, Math.min(26, sliderVal));
+  $('zoomVal').textContent = (sectorScale * 1000).toFixed(1) + 'x 放大';
+
+  centerView();
+  renderSectorStats();
+  renderDetail(block);
+}
+
+function getSectorDescription(b){
+  if(b.type === 'star') return '恆星系統：克卜勒第三定律動力學公轉 (T²∝a³)，包含自轉恆星、各軌道行星與衛星二體運動、內小行星帶及外緣柯伊伯帶差動旋轉。';
+  if(b.event === 'darkmatter') return '黑洞暗物質異常雲：不可見的暗物質團塊緩慢旋轉，是 T7+ 暗物質資源的產地。';
+  if(b.event === 'nebula') return '星雲氣體帶：高密度原行星分子雲，多個原恆星胚胎持續吸積脈動。';
+  if(b.event === 'asteroidVein') return '小行星礦脈帶：碎石無規則漂移碰撞，形成高危碎石亂流。';
+  if(b.event === 'storm') return '星際風暴帶：高能電離閃電弧與磁場湍流高速放電。';
+  if(b.event === 'comet') return '冰彗星密集群：克卜勒第二定律高偏心率橢圓軌道，近日點劇烈加速並噴發長彗尾。';
+  if(b.event === 'outpost') return '廢棄前哨站：古代超大型空間站基地，慢速姿態自轉。';
+  if(b.event === 'derelict') return '艦船殘骸場：戰役遺跡，各戰艦龍骨與殘骸碎片在零重力下緩慢翻滾。';
+  if(b.event === 'rogue') return '孤立流浪星球：深空暗黑行星，光環微弱旋轉。';
+  if(b.type === 'wormhole') return '蟲洞躍遷點：四維時空漏斗對流漩渦高速旋轉。';
+  if(b.type === 'blackhole') return '黑洞奇點：強引力吸積盤差動高速旋轉，兩極噴射相對論性電漿柱。';
+  if(b.type === 'ruins') return '前文明遺址：古代超維幾何體懸浮自轉，脈動能量環擴散。';
+  if(b.type === 'spawn') return '母艦初始出發點：AI 工程旗艦 (Ark Carrier) 與無人護衛編隊。';
+  return '星際真空虛空：純淨寂靜的未分配空間。';
+}
+
+function exitSectorView(){
+  state.viewMode = 'galaxy';
+  currentSectorData = null;
+
+  $('mapCanvas').style.display = 'block';
+  $('sectorCanvas').style.display = 'none';
+  $('galaxyControlsWrap').style.display = 'block';
+  $('sectorControlsWrap').style.display = 'none';
+  $('galaxyToggles').style.display = 'flex';
+  $('sectorToggles').style.display = 'none';
+  $('navBackBar').style.display = 'none';
+  $('landmarkBlock').style.display = 'block';
+  $('legendBlock').style.display = 'block';
+
+  $('titleHeader').textContent = '星系種子測試地圖';
+  $('subHeader').textContent = 'v6.2 動態克卜勒天體物理時間系統版 · 65536² 世界坐標系';
+  $('zoomSlider').value = cellSize;
+  $('zoomVal').textContent = cellSize + 'px/格';
+
+  centerView();
+  if(galaxy){ render(); renderStats(); }
+}
+
+/* =
+   畫布渲染：大星圖
+   = */
+function render(){
+  if(state.viewMode !== 'galaxy' || !galaxy) return;
+  const canvas = $('mapCanvas');
+  const dim = galaxy.gridDim;
+  canvas.width = dim * cellSize;
+  canvas.height = dim * cellSize;
+  $('highlightLayer').style.width = canvas.width + 'px';
+  $('highlightLayer').style.height = canvas.height + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  for(let gy=0; gy<dim; gy++){
+    for(let gx=0; gx<dim; gx++){
+      const b = galaxy.blocks.get(gx+','+gy);
+      let color = '#050712';
+      if(b){
+        if(b.type === 'star') color = (STAR_CATALOG[b.starType] || {}).color || '#fff';
+        else if(b.type === 'space') color = EVENT_COLOR[b.event] || EVENT_COLOR.void;
+        else if(b.type === 'blackhole') color = '#09030d';
+        else if(b.type === 'wormhole') color = '#3a1550';
+        else if(b.type === 'ruins') color = '#0e3a2c';
+        else if(b.type === 'spawn') color = '#123a24';
+      }
+      ctx.fillStyle = color;
+      ctx.fillRect(gx*cellSize, gy*cellSize, cellSize, cellSize);
+    }
+  }
+
+  if($('gridLineToggle').checked && cellSize >= 3){
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.lineWidth = 1;
+    for(let i=0;i<=galaxy.side;i++){
+      const p = i*10*cellSize;
+      ctx.beginPath(); ctx.moveTo(p,0); ctx.lineTo(p,canvas.height); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0,p); ctx.lineTo(canvas.width,p); ctx.stroke();
+    }
+  }
+
+  if($('whLineToggle').checked){
+    ctx.strokeStyle = 'rgba(198,91,255,0.45)';
+    ctx.lineWidth = Math.max(1, cellSize*0.12);
+    ctx.setLineDash([4,4]);
+    for(const [a,b] of galaxy.wormholePairsList){
+      ctx.beginPath();
+      ctx.moveTo(a.gx*cellSize+cellSize/2, a.gy*cellSize+cellSize/2);
+      ctx.lineTo(b.gx*cellSize+cellSize/2, b.gy*cellSize+cellSize/2);
+      ctx.stroke();
+    }
+    ctx.setLineDash([]);
+  }
+
+  function centerOf(gx,gy){ return [gx*cellSize+cellSize/2, gy*cellSize+cellSize/2]; }
+  const baseR = Math.max(cellSize*0.7, 3);
+
+  for(const bh of galaxy.placedBH){
+    const [cx0,cy0] = centerOf(bh.gx,bh.gy);
+    const R = baseR * (bh.isCentral ? 1.8 : 1.3);
+    const grad = ctx.createRadialGradient(cx0,cy0,0,cx0,cy0,R);
+    grad.addColorStop(0,'#000000'); grad.addColorStop(0.55,'#1a0a26'); grad.addColorStop(1,'rgba(155,107,255,0)');
+    ctx.fillStyle = grad; ctx.beginPath(); ctx.arc(cx0,cy0,R,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#b06bff'; ctx.lineWidth = Math.max(1, cellSize*0.15);
+    ctx.beginPath(); ctx.arc(cx0,cy0,R*0.65,0,Math.PI*2); ctx.stroke();
+  }
+
+  for(const [a,b] of galaxy.wormholePairsList){
+    for(const p of [a,b]){
+      const [cx0,cy0] = centerOf(p.gx,p.gy);
+      ctx.save(); ctx.translate(cx0,cy0); ctx.rotate(Math.PI/4);
+      ctx.fillStyle = '#c65bff';
+      const s = Math.max(cellSize*0.8, 3);
+      ctx.fillRect(-s/2,-s/2,s,s);
+      ctx.restore();
+    }
+  }
+
+  for(const b of galaxy.ruinsList){
+    const [cx0,cy0] = centerOf(b.gx,b.gy);
+    ctx.fillStyle = '#4fe0a0'; ctx.beginPath();
+    const s = Math.max(cellSize*0.7, 3);
+    ctx.moveTo(cx0, cy0-s); ctx.lineTo(cx0+s, cy0); ctx.lineTo(cx0, cy0+s); ctx.lineTo(cx0-s, cy0);
+    ctx.closePath(); ctx.fill();
+  }
+
+  for(const b of galaxy.outpostsList){
+    const [cx0,cy0] = centerOf(b.gx,b.gy);
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(cx0, cy0, Math.max(1.5, cellSize*0.25), 0, Math.PI*2); ctx.fill();
+    ctx.strokeStyle = '#f2c335'; ctx.lineWidth = Math.max(1, cellSize*0.1);
+    ctx.strokeRect(cx0-cellSize*0.35, cy0-cellSize*0.35, cellSize*0.7, cellSize*0.7);
+  }
+
+  if(galaxy.spawnBlock){
+    const [cx0,cy0] = centerOf(galaxy.spawnBlock.gx, galaxy.spawnBlock.gy);
+    ctx.fillStyle = '#8CFFB0'; ctx.beginPath(); ctx.arc(cx0,cy0,Math.max(cellSize*0.6, 3),0,Math.PI*2); ctx.fill();
+  }
+
+  if(galaxy.hostBlock){
+    const [cx0,cy0] = centerOf(galaxy.hostBlock.gx, galaxy.hostBlock.gy);
+    const ro = Math.max(cellSize*0.9, 4.5);
+    ctx.strokeStyle = '#ff6f91'; ctx.lineWidth = Math.max(1.2, cellSize*0.15);
+    ctx.beginPath(); ctx.arc(cx0,cy0,ro,0,Math.PI*2); ctx.stroke();
+  }
+
+  if(selectedBlockKey){
+    const [sgx, sgy] = selectedBlockKey.split(',').map(Number);
+    ctx.strokeStyle = '#f2a65a'; ctx.lineWidth = Math.max(1.5, cellSize * 0.2);
+    ctx.strokeRect(sgx*cellSize+0.5, sgy*cellSize+0.5, cellSize-1, cellSize-1);
+    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1;
+    ctx.strokeRect(sgx*cellSize-1.5, sgy*cellSize-1.5, cellSize+3, cellSize+3);
+  }
+}
+
+/* =
+   核心動畫引擎 (Animation Loop & Kepler Dynamic Renderer)
+   = */
+function animate(currentTime){
+  requestAnimationFrame(animate);
+
+  const delta = Math.min(0.1, (currentTime - lastFrameTimestamp) / 1000); // 切回分頁不暴衝
+  lastFrameTimestamp = currentTime;
+
+  if(!isPaused){
+    simTime += delta * timeSpeed;
+    const YEAR_SEC = 2 * Math.PI / 0.45; // 1 AU 類太陽行星的公轉週期
+    const epochYears = Math.floor(simTime / YEAR_SEC);
+    const epochDays = Math.floor((simTime % YEAR_SEC) / YEAR_SEC * 365);
+    $('epochClock').textContent = `EP ${String(epochYears).padStart(3,'0')}.${String(epochDays).padStart(2,'0')}`;
+  }
+
+  // 僅在星塊地圖視圖執行即時天體物理渲染
+  if(state.viewMode === 'sector' && currentSectorData){
+    renderDynamicSector(simTime);
+  }
+}
+
+function renderDynamicSector(t){
+  const canvas = $('sectorCanvas');
+  const sizePx = SECTOR_TOTAL_SIZE * sectorScale;
+  canvas.width = sizePx;
+  canvas.height = sizePx;
+  $('highlightLayer').style.width = sizePx + 'px';
+  $('highlightLayer').style.height = sizePx + 'px';
+
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  const sec = currentSectorData;
+
+  // 1. 全域背景 (65536²)
+  ctx.fillStyle = '#020308';
+  ctx.fillRect(0, 0, sizePx, sizePx);
+
+  // 2. 核心 32K 活動區背景
+  const corePxMin = SECTOR_CORE_MIN * sectorScale;
+  const corePxSize = SECTOR_CORE_SIZE * sectorScale;
+  const coreGrad = ctx.createRadialGradient(
+    SECTOR_CENTER * sectorScale, SECTOR_CENTER * sectorScale, 50,
+    SECTOR_CENTER * sectorScale, SECTOR_CENTER * sectorScale, (SECTOR_CORE_SIZE / 2) * sectorScale
+  );
+  coreGrad.addColorStop(0, '#0c1326');
+  coreGrad.addColorStop(0.85, '#070c17');
+  coreGrad.addColorStop(1, '#03050c');
+  ctx.fillStyle = coreGrad;
+  ctx.fillRect(corePxMin, corePxMin, corePxSize, corePxSize);
+
+  // 3. 32K 邊界環
+  if($('voidBoundsToggle').checked){
+    ctx.strokeStyle = 'rgba(230, 80, 80, 0.45)';
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([8, 8]);
+    ctx.strokeRect(corePxMin, corePxMin, corePxSize, corePxSize);
+
+    ctx.beginPath();
+    ctx.arc(SECTOR_CENTER * sectorScale, SECTOR_CENTER * sectorScale, (SECTOR_CORE_SIZE / 2) * sectorScale, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(87, 208, 224, 0.25)';
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = 'rgba(230, 80, 80, 0.7)';
+    ctx.font = '11px IBM Plex Mono';
+    ctx.fillText('32,768² 核心活動極限邊界', corePxMin + 12, corePxMin + 22);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+    ctx.fillText('深空虛空 (Deep Void)', 16, 26);
+  }
+
+  // 4. 動態天體力學渲染通道
+
+  // (A) 恆星系統：克卜勒第三定律運動
+  if(sec.blockType === 'star'){
+    // 行星軌道環
+    if($('orbitToggle').checked){
+      ctx.strokeStyle = 'rgba(87, 208, 224, 0.15)';
+      ctx.lineWidth = 1;
+      for(const b of sec.stellarBodies){
+        if(!b.isStar && b.orbitR){
+          ctx.beginPath();
+          ctx.arc(SECTOR_CENTER * sectorScale, SECTOR_CENTER * sectorScale, b.orbitR * sectorScale, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // 小行星帶與柯伊伯帶差動旋轉
+    if($('fieldToggle').checked){
+      // 內小行星帶
+      ctx.fillStyle = '#b89d78';
+      for(const ast of sec.asteroids){
+        const currentAngle = ast.initAngle + t * ast.speed;
+        const px = (SECTOR_CENTER + ast.orbitR * Math.cos(currentAngle)) * sectorScale;
+        const py = (SECTOR_CENTER + ast.orbitR * Math.sin(currentAngle)) * sectorScale;
+        const pr = Math.max(1, ast.radius * sectorScale);
+        ctx.fillRect(px - pr/2, py - pr/2, pr, pr);
+      }
+      // 柯伊伯帶
+      ctx.fillStyle = '#9ee5ff';
+      for(const kp of sec.kuiperObjects){
+        const currentAngle = kp.initAngle + t * kp.speed;
+        const px = (SECTOR_CENTER + kp.orbitR * Math.cos(currentAngle)) * sectorScale;
+        const py = (SECTOR_CENTER + kp.orbitR * Math.sin(currentAngle)) * sectorScale;
+        const pr = Math.max(1.2, kp.radius * sectorScale);
+        ctx.beginPath(); ctx.arc(px, py, pr/2, 0, Math.PI*2); ctx.fill();
+      }
+    }
+
+    // 恆星、行星與衛星
+    for(const body of sec.stellarBodies){
+      if(body.isStar){
+        const px = body.x * sectorScale, py = body.y * sectorScale;
+        const pr = Math.max(4, body.radius * sectorScale);
+
+        // 動態脈動光暈
+        const pulse = 1 + Math.sin(t * 1.5) * 0.05;
+        const glow = ctx.createRadialGradient(px, py, pr*0.2, px, py, pr*3.2 * pulse);
+        glow.addColorStop(0, body.color);
+        glow.addColorStop(0.4, body.color + 'aa');
+        glow.addColorStop(1, 'transparent');
+        ctx.fillStyle = glow;
+        ctx.beginPath(); ctx.arc(px, py, pr*3.2 * pulse, 0, Math.PI*2); ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI*2); ctx.fill();
+      } else {
+        // 克卜勒運動位置計算
+        const curAngle = body.initPhase + t * body.orbitalSpeed;
+        const px = (SECTOR_CENTER + body.orbitR * Math.cos(curAngle)) * sectorScale;
+        const py = (SECTOR_CENTER + body.orbitR * Math.sin(curAngle)) * sectorScale;
+        const pr = Math.max(3, body.radius * sectorScale);
+
+        // 行星本體
+        ctx.fillStyle = body.color;
+        ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI*2); ctx.fill();
+
+        if(body.planetData && body.planetData.inHZ){
+          ctx.strokeStyle = '#6fe0a0'; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.arc(px, py, pr+3, 0, Math.PI*2); ctx.stroke();
+        }
+
+        // 衛星系統公轉
+        if(body.moonData && body.moonData.count > 0){
+          ctx.fillStyle = '#d0d8e8';
+          for(let m=0; m<body.moonData.count; m++){
+            const mAngle = t * body.moonData.speed + (m * (Math.PI * 2 / body.moonData.count));
+            const mDist = (body.moonData.orbitDist + m * 30) * sectorScale;
+            const mx = px + Math.cos(mAngle) * Math.max(pr + 6, mDist);
+            const my = py + Math.sin(mAngle) * Math.max(pr + 6, mDist);
+            ctx.beginPath(); ctx.arc(mx, my, Math.max(1, 1.8 * sectorScale * 40), 0, Math.PI*2); ctx.fill();
+          }
+        }
+      }
+    }
+  }
+
+  // (B) 冰彗星密集群：克卜勒第二定律橢圓軌道與掠日彗尾
+  else if(sec.event === 'comet'){
+    // 焦點天體 (暗伴星佔位，之後可換成實際恆星)
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.beginPath(); ctx.arc(SECTOR_CENTER * sectorScale, SECTOR_CENTER * sectorScale, Math.max(3, 300 * sectorScale), 0, Math.PI*2); ctx.fill();
+    for(const cmt of sec.comets){
+      // 偏近點角近似運動
+      const M = (cmt.initM + t * 0.45 / Math.pow(cmt.semiMajorA / 3000, 1.5)) % (Math.PI * 2); // T²∝a³
+      let E = M;
+      for(let k=0; k<6; k++) E -= (E - cmt.eccentricity * Math.sin(E) - M) / (1 - cmt.eccentricity * Math.cos(E)); // 牛頓法
+      const trueAnomaly = 2 * Math.atan2(Math.sqrt(1 + cmt.eccentricity) * Math.sin(E/2), Math.sqrt(1 - cmt.eccentricity) * Math.cos(E/2));
+      const r = cmt.semiMajorA * (1 - cmt.eccentricity * Math.cos(E));
+
+      const totalAngle = cmt.orbitAngle + trueAnomaly;
+      const px = (SECTOR_CENTER + r * Math.cos(totalAngle)) * sectorScale;
+      const py = (SECTOR_CENTER + r * Math.sin(totalAngle)) * sectorScale;
+
+      // 彗尾始終背離中心點 (掠日效應：越近越長越亮)
+      const sunDir = Math.atan2(py - SECTOR_CENTER * sectorScale, px - SECTOR_CENTER * sectorScale);
+      const proximity = Math.max(0.2, 1 - (r / (cmt.semiMajorA * (1 + cmt.eccentricity))));
+      const tailLen = (2000 + proximity * 5500) * sectorScale;
+
+      const tailX = px + Math.cos(sunDir) * tailLen;
+      const tailY = py + Math.sin(sunDir) * tailLen;
+
+      const grad = ctx.createLinearGradient(px, py, tailX, tailY);
+      grad.addColorStop(0, `rgba(216,245,255,${0.6 + proximity*0.4})`);
+      grad.addColorStop(0.3, `rgba(112,178,196,${0.3 + proximity*0.3})`);
+      grad.addColorStop(1, 'transparent');
+
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = Math.max(2, (cmt.radius * sectorScale) * (1 + proximity*1.5));
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(tailX, tailY); ctx.stroke();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(px, py, Math.max(2.5, cmt.radius * sectorScale), 0, Math.PI*2); ctx.fill();
+    }
+  }
+
+  // (C) 黑洞奇點：差動吸積盤、相對論噴流與透鏡視界
+  else if(sec.blockType === 'blackhole'){
+    for(const body of sec.stellarBodies){
+      const px = body.x * sectorScale, py = body.y * sectorScale;
+      const pr = body.radius * sectorScale;
+      const accR = body.accretionR * sectorScale;
+
+      // 相對論性兩極電漿噴流 (垂直噴發)
+      const jetPulse = 1 + Math.sin(t * 8) * 0.15;
+      const jetGrad = ctx.createLinearGradient(px, py - accR * 1.8 * jetPulse, px, py + accR * 1.8 * jetPulse);
+      jetGrad.addColorStop(0, 'transparent');
+      jetGrad.addColorStop(0.3, 'rgba(176,107,255,0.7)');
+      jetGrad.addColorStop(0.5, '#ffffff');
+      jetGrad.addColorStop(0.7, 'rgba(176,107,255,0.7)');
+      jetGrad.addColorStop(1, 'transparent');
+      ctx.fillStyle = jetGrad;
+      ctx.fillRect(px - 3, py - accR * 1.8 * jetPulse, 6, accR * 3.6 * jetPulse);
+
+      // 動態旋轉吸積盤 (差動多層)
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.scale(1, 0.38);
+
+      const ringGrad = ctx.createRadialGradient(0, 0, pr, 0, 0, accR);
+      ringGrad.addColorStop(0, '#ffffff');
+      ringGrad.addColorStop(0.2, '#b06bff');
+      ringGrad.addColorStop(0.65, '#2b0c42');
+      ringGrad.addColorStop(1, 'transparent');
+      ctx.fillStyle = ringGrad;
+      ctx.beginPath(); ctx.arc(0, 0, accR, 0, Math.PI*2); ctx.fill();
+
+      // 吸積渦流絲狀線
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 1.5;
+      for(let i=0; i<4; i++){
+        ctx.beginPath();
+        ctx.arc(0, 0, pr * (1.4 + i*0.8), t * (body.spinSpeed / (1 + i*0.4)), t * (body.spinSpeed / (1 + i*0.4)) + Math.PI);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 事件視界 (吞噬核心)
+      ctx.fillStyle = '#000000';
+      ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = '#dfa6ff'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(px, py, pr * 1.05, 0, Math.PI*2); ctx.stroke();
+    }
+  }
+
+  // (D) 蟲洞：四維時空對流漏斗漩渦
+  else if(sec.wormholeData){
+    const wh = sec.wormholeData;
+    const px = wh.x * sectorScale, py = wh.y * sectorScale;
+    const swirlR = wh.swirlR * sectorScale;
+
+    // 奇點脈衝
+    const pulse = 1 + Math.sin(t * 3) * 0.08;
+    const grad = ctx.createRadialGradient(px, py, 10, px, py, swirlR * pulse);
+    grad.addColorStop(0, '#000000');
+    grad.addColorStop(0.25, '#c65bff');
+    grad.addColorStop(0.7, '#411263');
+    grad.addColorStop(1, 'transparent');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(px, py, swirlR * pulse, 0, Math.PI*2); ctx.fill();
+
+    // 旋轉重力螺旋
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(t * wh.vortexSpeed);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1.5;
+    for(let a=0; a<Math.PI*2; a+=Math.PI/2){
+      ctx.beginPath();
+      ctx.arc(0, 0, swirlR * 0.6, a, a + 1.2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // (E) 星雲氣體帶：原恆星吸積脈動
+  else if(sec.event === 'nebula' || sec.event === 'darkmatter'){
+    for(const gc of sec.gasClouds){
+      ctx.save();
+      ctx.translate(gc.x * sectorScale, gc.y * sectorScale);
+      ctx.rotate(gc.rot + t * gc.rotSpeed);
+      ctx.fillStyle = gc.color;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, gc.rx * sectorScale, gc.ry * sectorScale, 0, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+    for(const nc of sec.nebulaCores){
+      const px = nc.x * sectorScale, py = nc.y * sectorScale;
+      const pulse = 1 + Math.sin(t * nc.pulseRate) * 0.12;
+      const pr = Math.max(4, nc.radius * sectorScale * pulse);
+
+      const glow = ctx.createRadialGradient(px, py, 2, px, py, pr);
+      glow.addColorStop(0, '#ffffff'); glow.addColorStop(0.4, nc.color); glow.addColorStop(1, 'transparent');
+      ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI*2); ctx.fill();
+
+      // 向心流旋轉
+      ctx.strokeStyle = nc.color + '66'; ctx.lineWidth = 1;
+      for(let a=0; a<Math.PI*2; a+=Math.PI/3){
+        const curA = a + t * 0.4;
+        ctx.beginPath();
+        ctx.moveTo(px + Math.cos(curA)*pr*1.8, py + Math.sin(curA)*pr*1.8);
+        ctx.lineTo(px + Math.cos(curA+0.4)*pr*0.5, py + Math.sin(curA+0.4)*pr*0.5);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // (F) 小行星礦脈帶：微漂移
+  else if(sec.event === 'asteroidVein'){
+    ctx.fillStyle = '#a89476';
+    for(const ast of sec.asteroids){
+      const px = (ast.x + Math.sin(t * 0.5 + ast.vx) * 120) * sectorScale;
+      const py = (ast.y + Math.cos(t * 0.5 + ast.vy) * 120) * sectorScale;
+      const pr = Math.max(1.2, ast.radius * sectorScale);
+      ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI*2); ctx.fill();
+    }
+  }
+
+  // (G) 星際風暴：隨機電漿閃電弧
+  else if(sec.event === 'storm'){
+    let ai = 0;
+    const tick = Math.floor(t * 8);
+    const hr = (k) => fnv1a('storm|' + sec.gx + '|' + sec.gy + '|' + tick + '|' + ai + '|' + k) / 4294967296;
+    for(const arc of sec.lightningArcs){
+      ai++;
+      if(hr('f') < 0.35){ // 決定性閃爍 (暫停時凍結)
+        ctx.strokeStyle = arc.color;
+        ctx.lineWidth = Math.max(1, 2.0 * sectorScale * 80);
+        ctx.beginPath();
+        ctx.moveTo(arc.x1 * sectorScale, arc.y1 * sectorScale);
+        const midX = (arc.x1 + arc.x2)/2 + (hr('x') - 0.5)*1200;
+        const midY = (arc.y1 + arc.y2)/2 + (hr('y') - 0.5)*1200;
+        ctx.lineTo(midX * sectorScale, midY * sectorScale);
+        ctx.lineTo(arc.x2 * sectorScale, arc.y2 * sectorScale);
+        ctx.stroke();
+      }
+    }
+  }
+
+  // (H) 廢棄前哨站：慢速自轉
+  else if(sec.outpostStation){
+    const op = sec.outpostStation;
+    const px = op.x * sectorScale, py = op.y * sectorScale, r = op.stationRadius * sectorScale;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(t * op.rotSpeed);
+    ctx.strokeStyle = '#f2c335'; ctx.lineWidth = 2.5;
+    ctx.strokeRect(-r, -r*0.3, r*2, r*0.6);
+    ctx.strokeRect(-r*0.3, -r, r*0.6, r*2);
+    ctx.beginPath(); ctx.arc(0, 0, r*1.3, 0, Math.PI*2); ctx.stroke();
+    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, 0, r*0.4, 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+
+  // (I) 艦船殘骸場：零重力翻滾
+  else if(sec.event === 'derelict'){
+    ctx.strokeStyle = '#71829e'; ctx.fillStyle = '#3c4759'; ctx.lineWidth = 1.5;
+    for(const sh of sec.derelictShips){
+      ctx.save();
+      ctx.translate(sh.x * sectorScale, sh.y * sectorScale);
+      ctx.rotate(sh.angle + t * sh.spinSpeed);
+      const l = sh.length * sectorScale, w = sh.width * sectorScale;
+      ctx.strokeRect(-l/2, -w/2, l, w);
+      ctx.beginPath(); ctx.moveTo(-l/2, -w/2); ctx.lineTo(l/2, w/2); ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  // (J) 孤立流浪星：光環慢速轉動
+  else if(sec.event === 'rogue'){
+    for(const body of sec.stellarBodies){
+      const px = body.x * sectorScale, py = body.y * sectorScale, pr = body.radius * sectorScale;
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(t * body.ringSpin);
+      ctx.strokeStyle = 'rgba(82,119,153,0.35)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(0, 0, body.ringRadius * sectorScale, body.ringRadius * 0.3 * sectorScale, Math.PI/6, 0, Math.PI*2); ctx.stroke();
+      ctx.restore();
+      ctx.fillStyle = body.color; ctx.beginPath(); ctx.arc(px, py, pr, 0, Math.PI*2); ctx.fill();
+    }
+  }
+
+  // (K) 前文明遺址：能量晶體懸浮脈動
+  else if(sec.ruinsStructure){
+    const ru = sec.ruinsStructure;
+    const px = ru.x * sectorScale, py = ru.y * sectorScale, s = ru.size * sectorScale;
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(t * 0.3);
+    ctx.strokeStyle = '#4fe0a0'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, -s); ctx.lineTo(s, 0); ctx.lineTo(0, s); ctx.lineTo(-s, 0); ctx.closePath(); ctx.stroke();
+    ctx.restore();
+
+    const ringPulse = 1 + Math.sin(t * ru.pulseSpeed) * 0.08;
+    ctx.strokeStyle = 'rgba(79,224,160,0.4)';
+    ctx.beginPath(); ctx.arc(px, py, ru.energyRingR * sectorScale * ringPulse, 0, Math.PI*2); ctx.stroke();
+  }
+
+  // (L) 母艦出生點：護航巡邏運動
+  else if(sec.spawnFleet.length > 0){
+    for(const ship of sec.spawnFleet){
+      let px = ship.x * sectorScale, py = ship.y * sectorScale;
+      if(ship.patrolR){
+        px += Math.cos(t * ship.patrolSpd) * ship.patrolR * sectorScale;
+        py += Math.sin(t * ship.patrolSpd) * ship.patrolR * sectorScale;
+      }
+      const sz = ship.size * sectorScale;
+      ctx.fillStyle = ship.color;
+      ctx.beginPath();
+      ctx.moveTo(px + sz, py); ctx.lineTo(px - sz, py - sz*0.6); ctx.lineTo(px - sz*0.5, py); ctx.lineTo(px - sz, py + sz*0.6);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+}
+
+/* =
+   統計數據
+   = */
+function renderStats(){
+  let stars = 0, totalPlanets = 0, hzPlanets = 0;
+  let nebCount = 0, astCount = 0, stormCount = 0;
+
+  for(const b of galaxy.blocks.values()){
+    if(b.type === 'star'){
+      stars++;
+      if(b.systemData){
+        totalPlanets += b.systemData.planets.length;
+        hzPlanets += b.systemData.planets.filter(p => p.inHZ).length;
+      }
+    } else if(b.type === 'space'){
+      if(b.event === 'nebula') nebCount++;
+      else if(b.event === 'asteroidVein') astCount++;
+      else if(b.event === 'storm') stormCount++;
+    }
+  }
+
+  const multText = state.densityOn ? `${(1 + state.densityValue/100).toFixed(2)}x` : '1.00x';
+  const stats = [
+    ['星域總數', galaxy.selectedSet.size],
+    ['恆星系統總數', stars + ` (${multText})`],
+    ['行星系統總數', totalPlanets + ' 顆行星'],
+    ['移居帶行星數', hzPlanets + ' 顆 (黃金軌道)'],
+    ['星雲氣體帶格', nebCount + ' 格'],
+    ['小行星礦脈格', astCount + ' 格'],
+    ['星際風暴帶格', stormCount + ' 格'],
+    ['深空孤立流浪星', galaxy.rogueList.length + ' 顆 (間隔≥4)'],
+    ['黑洞奇點天體', galaxy.placedBH.length + ' 顆'],
+    ['超空間蟲洞', galaxy.wormholePairsList.length + ' 套'],
+  ];
+  $('statsTitle').textContent = '生成結果統計';
+  $('statsGrid').innerHTML = stats.map(([k,v]) =>
+    `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`
+  ).join('');
+}
+
+function renderSectorStats(){
+  if(!currentSectorData) return;
+  const d = currentSectorData;
+  const isStar = d.blockType === 'star';
+  const stats = [
+    ['核心範圍邊長', '32,768 單位'],
+    ['世界總邊長', '65,536 單位'],
+    ['時間模擬步進', isPaused ? '已暫停' : `${timeSpeed}x 正常倍速`],
+    ['克卜勒天體運動', isStar ? '運行中 (T²∝a³)' : '非恆星系動力場'],
+    ['小行星帶 (環帶)', isStar ? d.asteroids.length + ' 顆 (差動自轉)' : '不適用 (非恆星系)'],
+    ['柯伊伯帶 (環帶)', isStar ? d.kuiperObjects.length + ' 顆 (冰質)' : '不適用 (非恆星系)'],
+    ['當前縮放倍率', (sectorScale * 1000).toFixed(1) + 'x'],
+    ['天體環境類型', EVENT_LABEL[d.event] || d.blockType]
+  ];
+  $('statsTitle').textContent = '當前星塊內部統計';
+  $('statsGrid').innerHTML = stats.map(([k,v]) =>
+    `<div class="stat"><div class="k">${k}</div><div class="v">${v}</div></div>`
+  ).join('');
+}
+
+function renderLandmarks(){
+  const items = [];
+  if(galaxy.spawnBlock) items.push({label:'母艦初始出生點', color:'#8CFFB0', gx:galaxy.spawnBlock.gx, gy:galaxy.spawnBlock.gy});
+  if(galaxy.hostBlock) items.push({label:'移居帶類地行星系統（彩蛋）', color:'#7CFFCB', gx:galaxy.hostBlock.gx, gy:galaxy.hostBlock.gy});
+  galaxy.placedBH.forEach((bh,i)=> items.push({label:(bh.isCentral?'中心超大質量黑洞':'恆星級黑洞 #'+(i+1)), color:'#b06bff', gx:bh.gx, gy:bh.gy}));
+  galaxy.ruinsList.forEach((r,i)=> items.push({label:'前文明遺址 #'+(i+1), color:'#4fe0a0', gx:r.gx, gy:r.gy}));
+  galaxy.wormholePairsList.forEach((pair,i)=>{
+    items.push({label:'蟲洞 #'+(i+1)+' A', color:'#c65bff', gx:pair[0].gx, gy:pair[0].gy});
+    items.push({label:'蟲洞 #'+(i+1)+' B', color:'#c65bff', gx:pair[1].gx, gy:pair[1].gy});
+  });
+  galaxy.outpostsList.forEach((op,i)=> items.push({label:'廢棄前哨站 #'+(i+1), color:'#f2c335', gx:op.gx, gy:op.gy}));
+
+  $('landmarkList').innerHTML = items.map(it =>
+    `<div class="landmark-item" data-gx="${it.gx}" data-gy="${it.gy}">
+      <span class="dot" style="background:${it.color};"></span>
+      <span>${it.label}</span>
+      <span class="coord">${it.gx},${it.gy}</span>
+    </div>`
+  ).join('');
+
+  [...$('landmarkList').children].forEach((el)=>{
+    el.addEventListener('click', ()=> locate(Number(el.dataset.gx), Number(el.dataset.gy)));
+  });
+}
+
+function locate(gx, gy){
+  if(state.viewMode !== 'galaxy') exitSectorView();
+  const wrap = $('canvasWrap');
+  panX = Math.round(wrap.clientWidth / 2 - (gx * cellSize + cellSize / 2));
+  panY = Math.round(wrap.clientHeight / 2 - (gy * cellSize + cellSize / 2));
+  updateCanvasTransform();
+
+  const ring = document.createElement('div');
+  ring.className = 'pulse-ring';
+  ring.style.left = (gx * cellSize + cellSize / 2) + 'px';
+  ring.style.top = (gy * cellSize + cellSize / 2) + 'px';
+  ring.style.width = Math.max(cellSize * 2.2, 16) + 'px';
+  ring.style.height = Math.max(cellSize * 2.2, 16) + 'px';
+  $('highlightLayer').appendChild(ring);
+  setTimeout(()=> ring.remove(), 1400);
+
+  selectBlockAt(gx, gy);
+}
+
+function selectBlockAt(gx, gy){
+  selectedBlockKey = gx + ',' + gy;
+  const b = galaxy.blocks.get(selectedBlockKey) || { gx, gy, type:'void' };
+  render();
+  renderDetail(b);
+}
+
+function renderDetail(b){
+  const body = $('detailBody');
+  if(!b || b.type === 'void'){
+    body.innerHTML = '<div style="color:var(--text-faint); font-size:11.5px; line-height:1.7;">此處為星系邊緣未分配虛空。</div>';
+    return;
+  }
+
+  let html = `<div class="detail-title">${b.type === 'star' ? b.systemData.starName : (EVENT_LABEL[b.event] || b.type)}</div>`;
+  html += `<div class="detail-sub">坐標：Global (${b.gx}, ${b.gy}) · Domain (${b.domX}, ${b.domY})</div>`;
+
+  const rows = [];
+  if(b.type === 'star' && b.systemData){
+    const sys = b.systemData;
+    rows.push(['恆星光譜類型', (STAR_CATALOG[b.starType]||{}).name]);
+    rows.push(['表面溫度', `${sys.temp} K`]);
+    rows.push(['相對光度', `${sys.lum} L☉`]);
+    rows.push(['恆星質量', `${sys.mass} M☉`]);
+    rows.push(['移居帶範圍 (HZ)', `${sys.hzInner} ~ ${sys.hzOuter} AU`]);
+    rows.push(['行星數量', `${sys.planets.length} 顆`]);
+    rows.push(['克卜勒力學運動', '實時動態求解中']);
+  } else if(b.type === 'space'){
+    rows.push(['空間環境結構', EVENT_LABEL[b.event] || b.event]);
+    if(b.bhAdjacent) rows.push(['特殊註記', '黑洞引力高危九宮格']);
+  } else if(b.type === 'blackhole'){
+    rows.push(['黑洞奇點級別', b.isCentral ? '星系中心超大質量黑洞' : '恆星級黑洞']);
+  } else if(b.type === 'wormhole'){
+    rows.push(['躍遷對接端點', `Global (${b.pairWith.gx}, ${b.pairWith.gy})`]);
+  }
+
+  rows.push(['星塊內部空間規格', '65,536² (核心 32,768²)']);
+  html += rows.map(([k,v]) => `<div class="kv-row"><span class="k">${k}</span><span class="v">${v}</span></div>`).join('');
+
+  if(b.isLifeHost) html += '<span class="flag-chip" style="color:#7CFFCB;border-color:#7CFFCB;">移居帶類地行星系統（彩蛋）</span>';
+
+  if(state.viewMode === 'galaxy'){
+    html += `<button class="enter-sector-btn" id="enterSectorActBtn">🚀 進入星塊地圖 (65,536²)</button>`;
+  }
+
+  if(b.type === 'star' && b.systemData){
+    const sys = b.systemData;
+    html += `
+      <div class="system-inspector">
+        <div class="inspector-title">
+          <span>次級行星系統架構</span>
+          <span>共 ${sys.planets.length} 軌道</span>
+        </div>
+    `;
+    for(const p of sys.planets){
+      html += `
+        <div class="planet-row ${p.inHZ ? 'hz' : ''}">
+          <span class="planet-icon" style="background:${p.color};"></span>
+          <span class="planet-name">${p.name}</span>
+          <span class="planet-type">${p.typeName} ${p.moons ? '('+p.moons+'衛)' : ''}</span>
+          ${p.inHZ ? '<span class="hz-tag">移居帶</span>' : ''}
+          <span class="planet-au">${p.au} AU</span>
+        </div>
+      `;
+    }
+    html += '</div>';
+  }
+
+  body.innerHTML = html;
+  const btn = $('enterSectorActBtn');
+  if(btn) btn.onclick = () => enterSectorView(b);
+}
+
+/* =
+   使用者互動交互
+   = */
+function initCanvasInteraction(){
+  const wrap = $('canvasWrap');
+  const mapCanvas = $('mapCanvas');
+  const sectorCanvas = $('sectorCanvas');
+  const tooltip = $('tooltip');
+
+  wrap.addEventListener('mousedown', (e)=>{
+    if(e.button !== 0) return;
+    isDragging = true; hasMoved = false;
+    startMouseX = e.clientX; startMouseY = e.clientY;
+    startPanX = state.viewMode === 'galaxy' ? panX : sectorPanX;
+    startPanY = state.viewMode === 'galaxy' ? panY : sectorPanY;
+  });
+
+  window.addEventListener('mousemove', (e)=>{
+    if(!isDragging) return;
+    const dx = e.clientX - startMouseX, dy = e.clientY - startMouseY;
+    if(Math.hypot(dx, dy) > 4) hasMoved = true;
+    if(state.viewMode === 'galaxy'){ panX = startPanX + dx; panY = startPanY + dy; }
+    else { sectorPanX = startPanX + dx; sectorPanY = startPanY + dy; }
+    updateCanvasTransform();
+  });
+
+  window.addEventListener('mouseup', ()=>{ isDragging = false; });
+
+  mapCanvas.addEventListener('click', (e)=>{
+    if(hasMoved || !galaxy || state.viewMode !== 'galaxy') return;
+    const rect = mapCanvas.getBoundingClientRect();
+    const gx = Math.floor((e.clientX - rect.left) / cellSize);
+    const gy = Math.floor((e.clientY - rect.top) / cellSize);
+    if(gx >= 0 && gx < galaxy.gridDim && gy >= 0 && gy < galaxy.gridDim) selectBlockAt(gx, gy);
+  });
+
+  wrap.addEventListener('wheel', (e)=>{
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 1 : -1;
+    const rect = wrap.getBoundingClientRect();
+    const cx = e.clientX - rect.left, cy = e.clientY - rect.top;
+    if(state.viewMode === 'galaxy') applyZoomGalaxy(cellSize + delta, cx, cy);
+    else applyZoomSector(Math.max(2, Math.min(26, Number($('zoomSlider').value) + delta)), cx, cy);
+  }, { passive:false });
+
+  wrap.addEventListener('mousemove', (e)=>{
+    if(isDragging){ tooltip.hidden = true; return; }
+
+    if(state.viewMode === 'galaxy' && galaxy){
+      const rect = mapCanvas.getBoundingClientRect();
+      const gx = Math.floor((e.clientX - rect.left) / cellSize);
+      const gy = Math.floor((e.clientY - rect.top) / cellSize);
+      if(gx < 0 || gx >= galaxy.gridDim || gy < 0 || gy >= galaxy.gridDim){ tooltip.hidden = true; return; }
+      $('hoverCoord').textContent = `[${gx}, ${gy}]`;
+      const b = galaxy.blocks.get(gx+','+gy);
+      if(!b || b.type === 'void'){ tooltip.hidden = true; return; }
+
+      let tip = b.type === 'star' && b.systemData ? `${b.systemData.starName} · ${b.systemData.planets.length} 顆行星` : (EVENT_LABEL[b.event] || b.type);
+      tooltip.innerHTML = `<span class="tt-title">${tip}</span><br>(${gx}, ${gy}) · 點擊查看內部星塊`;
+      positionTooltip(e);
+    } else if(state.viewMode === 'sector' && currentSectorData){
+      const rect = sectorCanvas.getBoundingClientRect();
+      const wx = Math.round((e.clientX - rect.left) / sectorScale);
+      const wy = Math.round((e.clientY - rect.top) / sectorScale);
+      if(wx < 0 || wx > SECTOR_TOTAL_SIZE || wy < 0 || wy > SECTOR_TOTAL_SIZE){ tooltip.hidden = true; return; }
+      $('hoverCoord').textContent = `${wx}, ${wy}`;
+
+      const inCore = (wx >= SECTOR_CORE_MIN && wx <= SECTOR_CORE_MAX && wy >= SECTOR_CORE_MIN && wy <= SECTOR_CORE_MAX);
+      const dist = Math.round(Math.hypot(wx - SECTOR_CENTER, wy - SECTOR_CENTER));
+      let region = inCore ? '核心天體活動區 (32,768²)' : '深空虛空 (Deep Void)';
+      if(currentSectorData.blockType === 'star'){
+        if(dist >= 4600 && dist <= 7500) region = '小行星帶區域 (差動旋轉)';
+        else if(dist >= 12200 && dist <= 15800) region = '柯伊伯帶冰質環帶';
+      }
+
+      tooltip.innerHTML = `<span class="tt-title">${region}</span><br>世界坐標: (${wx}, ${wy})<br>離中心距離: ${dist} 單位`;
+      positionTooltip(e);
+    }
+  });
+
+  wrap.addEventListener('mouseleave', ()=>{ tooltip.hidden = true; $('hoverCoord').textContent = '—'; });
+
+  function positionTooltip(e){
+    let left = e.clientX + 16, top = e.clientY + 16;
+    if(left + 220 > window.innerWidth) left = e.clientX - 230;
+    if(top + 80 > window.innerHeight) top = e.clientY - 90;
+    tooltip.style.left = left + 'px'; tooltip.style.top = top + 'px';
+    tooltip.hidden = false;
+  }
+
+  window.addEventListener('resize', ()=> centerView());
+}
+
+/* =
+   啟動入口
+   = */
+initControls();
+initCanvasInteraction();
+runGenerate();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
